@@ -126,7 +126,7 @@ bin/all.sh status              # 查看状态
 | 方式 | 文档 | 说明 |
 |------|------|------|
 | 源码部署（Linux） | [CentOS 部署文档](./docs/CENTOS_DEVELOPMENT.md) | 推荐生产环境 |
-| 源码部署（Windows） | [Windows 部署文档](./docs/WINDOWS_DEVELOPMENT.md) | 开发和测试 |
+| 源码部署（Windows） | [Windows 部署手册](./docs/WINDOWS_DEPLOYMENT.md) · [调试指南](./docs/WINDOWS_DEBUG.md) · [部署复盘](./docs/WINDOWS_部署复盘.md) · [AI/MCP 配置](./docs/WINDOWS_AI_MCP配置.md) | 开发和测试 |
 | Docker | [Docker 部署文档](./docs/DOCKER.md) | 快速容器化部署 |
 | 固件编译 | [固件编译文档](./docs/FIRMWARE-BUILD.md) | ESP32 固件编译和烧录 |
 
