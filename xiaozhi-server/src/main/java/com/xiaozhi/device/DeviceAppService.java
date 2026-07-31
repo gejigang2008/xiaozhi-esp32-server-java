@@ -220,6 +220,8 @@ public class DeviceAppService {
         Map<String, Object> firmwareInfo = new HashMap<>();
         firmwareInfo.put("url", serverAddressProvider.getOtaAddress());
         firmwareInfo.put("version", "1.0.0");
+        // 协议占位段：显式禁用自动升级，避免固件按版本号/force 触发真实 OTA
+        firmwareInfo.put("enabled", false);
         otaResponse.put("firmware", firmwareInfo);
         otaResponse.put("server_time", Map.of(
             "timestamp", System.currentTimeMillis(),
@@ -250,6 +252,7 @@ public class DeviceAppService {
             Map<String, Object> websocketData = new HashMap<>();
             websocketData.put("url", websocketAddress);
             websocketData.put("token", "");
+            websocketData.put("version", 1);
             otaResponse.put("websocket", websocketData);
 
             // --- 同步设备信息 ---
