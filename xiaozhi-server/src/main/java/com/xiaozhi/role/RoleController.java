@@ -9,6 +9,7 @@ import com.xiaozhi.common.annotation.CheckOwner;
 import com.xiaozhi.common.exception.OperationFailedException;
 import com.xiaozhi.common.exception.ResourceNotFoundException;
 import com.xiaozhi.common.model.req.RoleCreateReq;
+import com.xiaozhi.common.model.req.RoleDeviceBehaviorReq;
 import com.xiaozhi.common.model.req.RolePageReq;
 import com.xiaozhi.common.model.req.RoleUpdateReq;
 import com.xiaozhi.common.model.req.TestVoiceReq;
@@ -83,6 +84,21 @@ public class RoleController extends BaseController {
     @Operation(summary = "更新角色信息", description = "更新语音助手角色配置")
     public ApiResponse<?> update(@PathVariable Integer roleId, @Valid @RequestBody RoleUpdateReq param) {
         return ApiResponse.success(roleAppService.update(roleId, param));
+    }
+
+    /**
+     * 更新角色级设备行为配置（唤醒词 / 空闲提示与休眠）。
+     * 独立接口，避免改动角色主表单；保存后自增版本号，设备下次 OTA 轮询即可感知。
+     */
+    @PutMapping("/{roleId}/device-behavior")
+    @ResponseBody
+    @SaCheckPermission("system:role:api:update")
+    @CheckOwner(resource = "role", id = "#roleId")
+    @AuditLog(module = "角色管理", operation = "更新设备行为")
+    @Operation(summary = "更新角色设备行为", description = "唤醒词、空闲提示音与自动休眠配置")
+    public ApiResponse<?> updateDeviceBehavior(@PathVariable Integer roleId,
+                                               @RequestBody RoleDeviceBehaviorReq param) {
+        return ApiResponse.success(roleAppService.updateDeviceBehavior(roleId, param));
     }
 
     /**

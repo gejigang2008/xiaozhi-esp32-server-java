@@ -50,6 +50,24 @@ public class MessageResp {
     @Schema(description = "角色名称")
     private String roleName;
 
+    @Schema(description = "模型名称")
+    private String modelName;
+
+    @Schema(description = "输入token")
+    private Integer promptTokens;
+
+    @Schema(description = "输出token")
+    private Integer completionTokens;
+
+    @Schema(description = "金额（元）")
+    private BigDecimal cost;
+
+    @Schema(description = "首字耗时(ms)")
+    private Integer latencyMs;
+
+    @Schema(description = "完整请求messages(JSON)")
+    private String requestJson;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

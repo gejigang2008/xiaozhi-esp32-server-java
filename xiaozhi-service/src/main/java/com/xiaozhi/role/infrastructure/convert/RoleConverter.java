@@ -55,15 +55,15 @@ public class RoleConverter {
 
         LlmConfig llm = r.getLlmConfig();
         if (llm != null) {
-            d.setModelId(llm.modelId());
+            d.setModelId(positiveId(llm.modelId()));
             d.setTemperature(llm.temperature());
             d.setTopP(llm.topP());
         }
 
         VoiceConfig voice = r.getVoiceConfig();
         if (voice != null) {
-            d.setTtsId(voice.ttsId());
-            d.setSttId(voice.sttId());
+            d.setTtsId(positiveId(voice.ttsId()));
+            d.setSttId(positiveId(voice.sttId()));
             d.setVoiceName(voice.voiceName());
             d.setTtsPitch(voice.ttsPitch());
             d.setTtsSpeed(voice.ttsSpeed());
@@ -83,6 +83,11 @@ public class RoleConverter {
         }
 
         return d;
+    }
+
+    /** Config IDs are unsigned in sys_role; sentinel values like -1 must be persisted as null. */
+    private Integer positiveId(Integer id) {
+        return id == null || id <= 0 ? null : id;
     }
 
     /** Role 聚合根 → RoleBO（供已有 Service 接口和事件发布使用） */

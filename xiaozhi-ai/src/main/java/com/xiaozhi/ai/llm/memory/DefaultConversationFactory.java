@@ -25,6 +25,9 @@ public class DefaultConversationFactory implements ConversationFactory {
     @Autowired
     private SummaryConversationFactory summaryConversationFactory;
 
+    @Autowired
+    private com.xiaozhi.globalprompt.service.GlobalPromptService globalPromptService;
+
     @Override
     public Conversation initConversation(String ownerId, Integer userId, RoleBO role, String sessionId) {
         return switch (role.getMemoryType()) {
@@ -34,6 +37,7 @@ public class DefaultConversationFactory implements ConversationFactory {
                     .ownerId(ownerId)
                     .roleId(role.getRoleId())
                     .roleDesc(role.getRoleDesc())
+                    .globalPrompt(globalPromptService.getContent())
                     .userId(userId)
                     .sessionId(sessionId)
                     .build();
@@ -44,6 +48,7 @@ public class DefaultConversationFactory implements ConversationFactory {
                     .ownerId(ownerId)
                     .roleId(role.getRoleId())
                     .roleDesc(role.getRoleDesc())
+                    .globalPrompt(globalPromptService.getContent())
                     .userId(userId)
                     .sessionId(sessionId)
                     .build();

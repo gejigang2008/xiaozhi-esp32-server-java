@@ -16,7 +16,7 @@ import { useRoleManager } from '@/composables/useRoleManager'
 import { useMemoryView } from '@/composables/useMemoryView'
 import { useClipboard } from '@/composables/useClipboard'
 import { ROUTES } from '@/router/routes'
-import { queryRoles, addRole, updateRole, deleteRole, testVoice, getSystemGlobalTools, getDisabledTools, updateToolsStatus } from '@/services/role'
+import { queryRoles, addRole, updateRole, deleteRole, testVoice, getSystemGlobalTools, getDisabledTools, updateToolsStatus, updateRoleDeviceBehavior } from '@/services/role'
 import { queryTemplates } from '@/services/template'
 import { getResourceUrl } from '@/utils/resource'
 import { useAvatar } from '@/composables/useAvatar'
@@ -81,11 +81,22 @@ const formData = reactive<RoleFormData>({
   gender: '',
   ttsPitch: 1.0,
   ttsSpeed: 1.0,
-  memoryType: 'window'
+  memoryType: 'window',
+  // 设备行为：唤醒词 / 空闲提示与休眠
+  wakeWord: '你好小智',
+  wakeWordType: 'preset',
+  idleHintEnabled: true,
+  idleHintSeconds: 180,
+  idleHintText: '主人你先忙，我休息一下',
+  idleSleepEnabled: true,
+  idleSleepSeconds: 600,
+  sleepGoodbyeText: '主人再见哟'
 })
 
 // 编辑状态
 const editingRoleId = ref<number>()
+// 暂存自定义唤醒词：切换「预置词/自定义词」时用于恢复，避免丢失
+const savedCustomWakeWord = ref('')
 const submitLoading = ref(false)
 
 // 头像上传
@@ -226,9 +237,6 @@ const handleEdit = (record: Role) => {
   promptEditorMode.value = 'custom'
 
   nextTick(() => {
-    // 获取模型信息
-    const modelInfo = getModelInfo(record.modelId || undefined)
-
     // 获取语音信息
     const voiceInfo = allVoices.value.find(v => v.value === (record.voiceName || ''))
 
@@ -237,13 +245,16 @@ const handleEdit = (record: Role) => {
     pendingModelValues.value = null
     pendingTtsValues.value = null
 
+    // 暂存已保存的自定义唤醒词（preset 时库里也可能保留着），供切回 custom 时恢复
+    savedCustomWakeWord.value = record.wakeWord && record.wakeWord !== '你好小智' ? record.wakeWord : ''
+
     // 设置表单所有值（包括高级设置的值）
     Object.assign(formData, {
       roleName: record.roleName,
       roleDesc: record.roleDesc || '',
       avatar: record.avatar || '',
       isDefault: record.isDefault === '1',
-      modelType: modelInfo?.type || 'llm',
+      modelType: 'llm',
       modelId: record.modelId,
       temperature: record.temperature ?? 0.7,
       topP: record.topP ?? 0.9,
@@ -257,7 +268,15 @@ const handleEdit = (record: Role) => {
       gender: voiceInfo?.gender || '',
       ttsPitch: record.ttsPitch ?? 1.0,
       ttsSpeed: record.ttsSpeed ?? 1.0,
-      memoryType: record.memoryType || 'window'
+      memoryType: record.memoryType || 'window',
+      wakeWord: record.wakeWordType === 'custom' ? (record.wakeWord || '') : '你好小智',
+      wakeWordType: record.wakeWordType || 'preset',
+      idleHintEnabled: record.idleHintEnabled ?? true,
+      idleHintSeconds: record.idleHintSeconds ?? 180,
+      idleHintText: record.idleHintText || '主人你先忙，我休息一下',
+      idleSleepEnabled: record.idleSleepEnabled ?? true,
+      idleSleepSeconds: record.idleSleepSeconds ?? 600,
+      sleepGoodbyeText: record.sleepGoodbyeText || '主人再见哟'
     })
 
     // 加载 MCP 工具列表
@@ -309,6 +328,18 @@ const handleSetDefault = async (roleId: number) => {
 // 提交表单
 const handleSubmit = async () => {
   try {
+    // 唤醒词校验：预置词固定「你好小智」，自定义词必须 4 个汉字
+    if (formData.wakeWordType === 'preset') {
+      formData.wakeWord = '你好小智'
+    } else {
+      const wakeWord = (formData.wakeWord || '').trim()
+      if (wakeWord.length !== 4) {
+        message.error(t('role.wakeWordCustomRule'))
+        return
+      }
+      formData.wakeWord = wakeWord
+    }
+
     await formRef.value?.validate()
     submitLoading.value = true
 
@@ -349,7 +380,26 @@ const handleSubmit = async () => {
           message.warning(t('role.mcpSaveFailed'))
         }
       }
-      
+
+      // 3. 保存设备行为配置（唤醒词 / 空闲提示与休眠）
+      if (savedRoleId) {
+        try {
+          await updateRoleDeviceBehavior(savedRoleId, {
+            wakeWord: formData.wakeWord,
+            wakeWordType: formData.wakeWordType,
+            idleHintEnabled: formData.idleHintEnabled,
+            idleHintSeconds: formData.idleHintSeconds,
+            idleHintText: formData.idleHintText,
+            idleSleepEnabled: formData.idleSleepEnabled,
+            idleSleepSeconds: formData.idleSleepSeconds,
+            sleepGoodbyeText: formData.sleepGoodbyeText
+          })
+        } catch (error) {
+          console.error('保存设备行为配置失败:', error)
+          message.warning(t('role.deviceBehaviorSaveFailed'))
+        }
+      }
+
       message.success(editingRoleId.value ? t('role.updateRoleSuccess') : t('role.createRoleSuccess'))
       resetForm()
       activeTabKey.value = '1'
@@ -377,6 +427,7 @@ const handleCancel = () => {
 const resetForm = () => {
   formRef.value?.resetFields()
   editingRoleId.value = undefined
+  savedCustomWakeWord.value = ''
   avatarUrl.value = ''
 
   // 清空待设置的折叠面板值
@@ -421,26 +472,34 @@ const resetForm = () => {
     gender: '',
     ttsPitch: 1.0,
     ttsSpeed: 1.0,
-    memoryType: 'window'
+    memoryType: 'window',
+    wakeWord: '你好小智',
+    wakeWordType: 'preset',
+    idleHintEnabled: true,
+    idleHintSeconds: 180,
+    idleHintText: '主人你先忙，我休息一下',
+    idleSleepEnabled: true,
+    idleSleepSeconds: 600,
+    sleepGoodbyeText: '主人再见哟'
   })
 }
 
-// 模型类型变化
-const handleModelTypeChange = () => {
-  formData.modelId = undefined
-  if (formData.modelType === 'agent') {
-    formData.roleDesc = ''
+// 唤醒方式切换：预置词固定「你好小智」，自定义词清空待用户输入
+const handleWakeWordTypeChange = (value: 'preset' | 'custom') => {
+  if (value === 'preset') {
+    // 切到预置词：暂存当前自定义词，输入框显示固定的「你好小智」
+    if (formData.wakeWord && formData.wakeWord !== '你好小智') {
+      savedCustomWakeWord.value = formData.wakeWord
+    }
+    formData.wakeWord = '你好小智'
+  } else {
+    // 切回自定义：恢复之前保存/输入的自定义词
+    formData.wakeWord = savedCustomWakeWord.value || ''
   }
 }
 
-// 模型选择变化
-const handleModelChange = (modelId: number | undefined) => {
-  if (!modelId) return
-  const modelInfo = getModelInfo(modelId)
-  if (modelInfo && modelInfo.type === 'agent') {
-    formData.roleDesc = modelInfo.agentDesc || ''
-  }
-}
+// 模型类型变化
+// 模型选择变化（当前仅支持大模型，无需额外处理）
 
 // 播放音色示例
 const handlePlayVoice = async (voiceName?: string) => {
@@ -627,9 +686,10 @@ const loadAllMcpTools = async () => {
 
     // 处理系统全局工具
     if (systemRes.code === 200 && systemRes.data && Array.isArray(systemRes.data)) {
-      systemRes.data.forEach((tool: { name: string; description: string }) => {
+      systemRes.data.forEach((tool: { name: string; label?: string; description: string }) => {
         tools.push({
           name: tool.name,
+          label: tool.label || '',
           description: tool.description || '',
           inputSchema: '',
           inputSchemaData: [],
@@ -669,15 +729,28 @@ const availableTools = computed(() => {
 
 // 工具搜索过滤
 const filterToolOption = (input: string, option: any) => {
-  const toolName = option.value || ''
-  return toolName.toLowerCase().includes(input.toLowerCase())
+  const keyword = (input || '').toLowerCase()
+  const text = [option?.value, option?.label].filter(Boolean).join(' ').toLowerCase()
+  return text.includes(keyword)
 }
 
 // 格式化工具名称显示（去掉前缀）
+// 工具名 → 中文能力名（运行期没有 label 时的兜底）
+const TOOL_LABELS: Record<string, string> = {
+  play_music: '本地音乐播放',
+  get_playlist: '获取歌单',
+  change_role: '切换角色',
+  new_chat: '开启新对话',
+  exit_session: '退出会话',
+  play_huiben: '播放绘本',
+  update_eink: '更新墨水屏'
+}
+
 const formatToolName = (toolName: string): string => {
-  return toolName
-    .replace(/^func_/, '')  // 去掉 "func_" 前缀
-    .replace(/^XiaoZhi_MCP_Client_/, '')  // 去掉 "XiaoZhi_MCP_Client_" 前缀
+  const key = toolName
+    .replace(/^func_/, '')
+    .replace(/^XiaoZhi_MCP_Client_/, '')
+  return TOOL_LABELS[key] || key
 }
 
 // 头像上传前检查
@@ -1037,19 +1110,6 @@ if (!editingRoleId.value) {
             <a-divider orientation="left">{{ t('role.conversationModelSettings') }}</a-divider>
 
             <a-row :gutter="20">
-              <a-col :span="24">
-                <a-form-item :label="t('role.modelType')" name="modelType">
-                  <a-radio-group
-                    v-model:value="formData.modelType"
-                    button-style="solid"
-                    @change="handleModelTypeChange"
-                  >
-                    <a-radio-button value="llm">{{ t('role.llmModel') }}</a-radio-button>
-                    <a-radio-button value="agent">{{ t('role.agent') }}</a-radio-button>
-                  </a-radio-group>
-                </a-form-item>
-              </a-col>
-
               <a-col :xl="8" :lg="12" :xs="24">
                 <a-form-item
                   :label="t('role.model')"
@@ -1064,7 +1124,6 @@ if (!editingRoleId.value) {
                     :filter-option="(input: string, option: { label: string; value: number }) => 
                       option.label.toLowerCase().includes(input.toLowerCase())
                     "
-                    @change="(value: number) => handleModelChange(value)"
                   >
                     <a-select-option
                       v-for="model in allModels.filter(m => m.type === formData.modelType)"
@@ -1388,10 +1447,15 @@ if (!editingRoleId.value) {
                         v-for="tool in availableTools"
                         :key="tool.name"
                         :value="tool.name"
-                        :label="formatToolName(tool.name)"
+                        :label="tool.label || formatToolName(tool.name)"
                       >
                         <a-tooltip :title="tool.description" placement="right">
-                          <span>{{ formatToolName(tool.name) }}</span>
+                          <span>
+                            {{ tool.label || formatToolName(tool.name) }}
+                            <span style="margin-left: 8px; color: var(--ant-color-text-tertiary); font-size: 12px">
+                              {{ tool.name }}
+                            </span>
+                          </span>
                         </a-tooltip>
                       </a-select-option>
                     </a-select>
@@ -1423,21 +1487,104 @@ if (!editingRoleId.value) {
               </a-col>
             </a-row>
 
+            <!-- 设备行为：唤醒词 / 空闲提示与自动休眠 -->
+            <a-divider orientation="left">{{ t('role.deviceBehavior') }}</a-divider>
+
+            <a-row :gutter="20">
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.wakeWordType')">
+                  <a-select v-model:value="formData.wakeWordType" @change="handleWakeWordTypeChange">
+                    <a-select-option value="preset">{{ t('role.wakeWordTypePreset') }}</a-select-option>
+                    <a-select-option value="custom">{{ t('role.wakeWordTypeCustom') }}</a-select-option>
+                  </a-select>
+                  <div style="margin-top: 8px; color: var(--ant-color-text-tertiary); font-size: 12px">
+                    {{ t('role.wakeWordTypeTip') }}
+                  </div>
+                </a-form-item>
+              </a-col>
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.wakeWord')">
+                  <a-input
+                    v-model:value="formData.wakeWord"
+                    :placeholder="t('role.wakeWordPlaceholder')"
+                    :disabled="formData.wakeWordType !== 'custom'"
+                    :maxlength="4"
+                    allow-clear
+                  />
+                  <div style="margin-top: 8px; color: var(--ant-color-text-tertiary); font-size: 12px">
+                    {{ t('role.wakeWordTip') }}
+                  </div>
+                </a-form-item>
+              </a-col>
+            </a-row>
+
+            <a-row :gutter="20">
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.idleHintEnabled')">
+                  <a-switch v-model:checked="formData.idleHintEnabled" />
+                </a-form-item>
+              </a-col>
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.idleHintSeconds')">
+                  <a-input-number
+                    v-model:value="formData.idleHintSeconds"
+                    :min="60"
+                    :max="3600"
+                    :step="10"
+                    :disabled="!formData.idleHintEnabled"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </a-col>
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.idleHintText')">
+                  <a-input
+                    v-model:value="formData.idleHintText"
+                    :disabled="!formData.idleHintEnabled"
+                    :maxlength="100"
+                  />
+                </a-form-item>
+              </a-col>
+            </a-row>
+
+            <a-row :gutter="20">
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.idleSleepEnabled')">
+                  <a-switch v-model:checked="formData.idleSleepEnabled" />
+                </a-form-item>
+              </a-col>
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.idleSleepSeconds')">
+                  <a-input-number
+                    v-model:value="formData.idleSleepSeconds"
+                    :min="120"
+                    :max="7200"
+                    :step="10"
+                    :disabled="!formData.idleSleepEnabled"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </a-col>
+              <a-col :xl="8" :lg="12" :xs="24">
+                <a-form-item :label="t('role.sleepGoodbyeText')">
+                  <a-input
+                    v-model:value="formData.sleepGoodbyeText"
+                    :disabled="!formData.idleSleepEnabled"
+                    :maxlength="100"
+                  />
+                </a-form-item>
+              </a-col>
+            </a-row>
+
+            <div style="margin-bottom: 16px; color: var(--ant-color-text-tertiary); font-size: 12px">
+              {{ t('role.deviceBehaviorTip') }}
+            </div>
+
             <!-- 角色提示词 -->
             <a-divider orientation="left">{{ t('role.rolePrompt') }}</a-divider>
 
-            <!-- 智能体提示 -->
-            <a-alert
-              v-if="formData.modelType === 'agent'"
-              :message="t('role.agentPrompt')"
-              :description="t('role.agentPromptDesc')"
-              type="info"
-              show-icon
-              style="margin-bottom: 16px"
-            />
-
             <!-- 提示词编辑 -->
-            <template v-else>
+            <div>
               <div style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center">
                 <a-space>
                   <a-radio-group
@@ -1475,13 +1622,12 @@ if (!editingRoleId.value) {
                   <snippets-outlined /> {{ t('role.templateManagement') }}
                 </a-button>
               </div>
-            </template>
+            </div>
 
             <!-- 提示词输入 -->
             <a-form-item name="roleDesc">
               <a-textarea
                 v-model:value="formData.roleDesc"
-                :disabled="formData.modelType === 'agent'"
                 :rows="10"
                 :placeholder="t('role.enterRolePrompt')"
               />

@@ -33,6 +33,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "com.xiaozhi.message",
         "com.xiaozhi.monitoring",
         "com.xiaozhi.role",
+        "com.xiaozhi.globalprompt",
         "com.xiaozhi.summary",
         "com.xiaozhi.token",
         "com.xiaozhi.task",
@@ -51,6 +52,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
     "com.xiaozhi.mcptoolexclude.dal.mysql.mapper",
     "com.xiaozhi.message.dal.mysql.mapper",
     "com.xiaozhi.role.dal.mysql.mapper",
+    "com.xiaozhi.globalprompt.dal.mysql.mapper",
     "com.xiaozhi.summary.dal.mysql.mapper",
 })
 public class DialogueApplication {

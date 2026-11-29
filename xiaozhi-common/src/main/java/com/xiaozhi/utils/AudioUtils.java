@@ -26,6 +26,14 @@ public class AudioUtils {
     public static final int AUDIO_RETENTION_DAYS = 30;
     public static final int FRAME_SIZE = 960;
     public static final int SAMPLE_RATE = 16000; // 采样率
+    /**
+     * 下行（服务端→设备）采样率。
+     * 固件 protocol.h 的 server_sample_rate_ 默认就是 24000，且 I2S 输出也是 24kHz；
+     * 服务端 hello 里声明 24k 后，设备可直接 24k 解码/输出，不再重采样，音乐不会被截到 8kHz。
+     */
+    public static final int DOWNLINK_SAMPLE_RATE = 24000;
+    /** 音乐下行码率（语音仍用 BITRATE） */
+    public static final int MUSIC_BITRATE = 96000;
     public static final int CHANNELS = 1; // 单声道
     public static final int BITRATE = 48000; // 48kbps比特率（高质量，接近透明质量）
     public static final int SAMPLE_FORMAT = 1; // AV_SAMPLE_FMT_S16, 16位PCM
@@ -353,6 +361,107 @@ public class AudioUtils {
      * @param toRate       目标采样率（Hz），如 16000
      * @return 重采样后的PCM数据
      */
+    /**
+     * 音乐音色补偿：小喇叭普遍低频浑浊、高频滚降。
+     * 低架 -3dB @150Hz（去闷/减浑浊）+ 高架 +5dB @3kHz（提亮）+ 8k 峰值 +2dB（空气感）。
+     * 处理前留 -4dB 余量，输出做硬限幅，避免叠加后削波。
+     */
+    public static byte[] applyMusicTone(byte[] pcm, int sampleRate) {
+        if (pcm == null || pcm.length < 4) {
+            return pcm;
+        }
+        int n = pcm.length / 2;
+        double[] x = new double[n];
+        for (int i = 0; i < n; i++) {
+            short s = (short) ((pcm[i * 2] & 0xFF) | (pcm[i * 2 + 1] << 8));
+            x[i] = s / 32768.0 * 0.63; // -4dB 余量
+        }
+
+        x = biquadShelf(x, sampleRate, 150.0, -3.0, false);
+        x = biquadShelf(x, sampleRate, 3000.0, 5.0, true);
+        x = biquadPeak(x, sampleRate, 8000.0, 2.0, 1.0);
+
+        byte[] out = new byte[n * 2];
+        for (int i = 0; i < n; i++) {
+            int s = (int) Math.round(x[i] * 32768.0);
+            if (s > 32767) {
+                s = 32767;
+            } else if (s < -32768) {
+                s = -32768;
+            }
+            out[i * 2] = (byte) (s & 0xFF);
+            out[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        return out;
+    }
+
+    /** RBJ 高低架滤波器，S=1 */
+    private static double[] biquadShelf(double[] x, int fs, double f0, double gainDb, boolean highShelf) {
+        double a = Math.pow(10, gainDb / 40.0);
+        double w0 = 2 * Math.PI * f0 / fs;
+        double cos = Math.cos(w0);
+        double alpha = Math.sin(w0) / 2 * Math.sqrt(2.0);
+        double sqrtA = Math.sqrt(a);
+        double b0;
+        double b1;
+        double b2;
+        double a0;
+        double a1;
+        double a2;
+        if (highShelf) {
+            b0 = a * ((a + 1) + (a - 1) * cos + 2 * sqrtA * alpha);
+            b1 = -2 * a * ((a - 1) + (a + 1) * cos);
+            b2 = a * ((a + 1) + (a - 1) * cos - 2 * sqrtA * alpha);
+            a0 = (a + 1) - (a - 1) * cos + 2 * sqrtA * alpha;
+            a1 = 2 * ((a - 1) - (a + 1) * cos);
+            a2 = (a + 1) - (a - 1) * cos - 2 * sqrtA * alpha;
+        } else {
+            b0 = a * ((a + 1) - (a - 1) * cos + 2 * sqrtA * alpha);
+            b1 = 2 * a * ((a - 1) - (a + 1) * cos);
+            b2 = a * ((a + 1) - (a - 1) * cos - 2 * sqrtA * alpha);
+            a0 = (a + 1) + (a - 1) * cos + 2 * sqrtA * alpha;
+            a1 = -2 * ((a - 1) + (a + 1) * cos);
+            a2 = (a + 1) + (a - 1) * cos - 2 * sqrtA * alpha;
+        }
+        return biquadApply(x, b0, b1, b2, a0, a1, a2);
+    }
+
+    /** RBJ 峰值滤波器 */
+    private static double[] biquadPeak(double[] x, int fs, double f0, double gainDb, double q) {
+        double a = Math.pow(10, gainDb / 40.0);
+        double w0 = 2 * Math.PI * f0 / fs;
+        double cos = Math.cos(w0);
+        double alpha = Math.sin(w0) / (2 * q);
+        double b0 = 1 + alpha * a;
+        double b1 = -2 * cos;
+        double b2 = 1 - alpha * a;
+        double a0 = 1 + alpha / a;
+        double a1 = -2 * cos;
+        double a2 = 1 - alpha / a;
+        return biquadApply(x, b0, b1, b2, a0, a1, a2);
+    }
+
+    /** 二阶节（Direct Form II Transposed） */
+    private static double[] biquadApply(double[] x, double b0, double b1, double b2,
+                                        double a0, double a1, double a2) {
+        b0 /= a0;
+        b1 /= a0;
+        b2 /= a0;
+        a1 /= a0;
+        a2 /= a0;
+        double z1 = 0;
+        double z2 = 0;
+        double[] y = new double[x.length];
+        for (int i = 0; i < x.length; i++) {
+            double in = x[i];
+            double out = b0 * in + z1;
+            z1 = b1 * in - a1 * out + z2;
+            z2 = b2 * in - a2 * out;
+            y[i] = out;
+        }
+        return y;
+    }
+
     public static byte[] resamplePcm(byte[] pcmData, int fromRate, int toRate) {
         if (fromRate == toRate || pcmData == null || pcmData.length == 0) {
             return pcmData;
@@ -409,6 +518,14 @@ public class AudioUtils {
      * @return PCM数据字节数组（16kHz 16bit mono）
      */
     public static byte[] mp3ToPcm(String mp3Path) throws IOException {
+        return mp3ToPcmAt(mp3Path, SAMPLE_RATE);
+    }
+
+    /**
+     * 解码 MP3 并重采样到指定采样率。
+     * 音乐播放时用 24000 直接解码，避免先降到 16k 再升采样造成的 8kHz 以上信息丢失。
+     */
+    public static byte[] mp3ToPcmAt(String mp3Path, int targetRate) throws IOException {
         try (FileInputStream fis = new FileInputStream(mp3Path)) {
             Bitstream bitstream = new Bitstream(fis);
             Decoder decoder = new Decoder();
@@ -436,8 +553,8 @@ public class AudioUtils {
 
             byte[] pcmData = pcmOut.toByteArray();
             // 如果 MP3 采样率不是 16kHz，进行重采样
-            if (mp3SampleRate > 0 && mp3SampleRate != SAMPLE_RATE) {
-                pcmData = resamplePcm(pcmData, mp3SampleRate, SAMPLE_RATE);
+            if (mp3SampleRate > 0 && mp3SampleRate != targetRate) {
+                pcmData = resamplePcm(pcmData, mp3SampleRate, targetRate);
             }
             return pcmData;
         } catch (BitstreamException | DecoderException e) {

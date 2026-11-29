@@ -128,9 +128,9 @@ bin/all.sh status              # 查看状态
 | 源码部署（Linux） | [CentOS 部署文档](./docs/CENTOS_DEVELOPMENT.md) | 推荐生产环境 |
 | 源码部署（Windows） | [Windows 部署手册](./docs/WINDOWS_DEPLOYMENT.md) · [调试指南](./docs/WINDOWS_DEBUG.md) · [部署复盘](./docs/WINDOWS_部署复盘.md) · [AI/MCP 配置](./docs/WINDOWS_AI_MCP配置.md) | 开发和测试 |
 | Docker | [Docker 部署文档](./docs/DOCKER.md) | 快速容器化部署 |
-| 固件编译 | [固件编译文档](./docs/FIRMWARE-BUILD.md) | ESP32 固件编译和烧录 |
+| 固件编译 | 见 [xiaozhi-esp32 仓库](../xiaozhi-esp32/docs/BUILD.md) · **[双仓库对接](./docs/INTEGRATION.md)** · [协议](./docs/HARDWARE_API.md) | 固件在独立仓库编译烧录 |
 
-成功运行后，xiaozhi-server会输出 OTA 和 xiaozhi-dialogue会输出 WebSocket 连接地址，根据固件编译文档使设备接入服务使用。
+成功运行后，xiaozhi-server 会输出 OTA 地址，xiaozhi-dialogue 会输出 WebSocket 地址；固件编译与烧录见 [xiaozhi-esp32/docs/BUILD.md](../xiaozhi-esp32/docs/BUILD.md)。
 
 ---
 

@@ -39,6 +39,9 @@ public class SummaryConversationFactory implements ConversationFactory{
     @Autowired
     private  ChatModelFactory chatModelFactory;
 
+    @Autowired
+    private com.xiaozhi.globalprompt.service.GlobalPromptService globalPromptService;
+
     @Value("${conversation.max-messages:8}")
     private int maxMessages;
     @Value("${conversation.batch-size:4}")
@@ -68,6 +71,7 @@ public class SummaryConversationFactory implements ConversationFactory{
                 .ownerId(ownerId)
                 .roleId(role.getRoleId())
                 .roleDesc(role.getRoleDesc())
+                .globalPrompt(globalPromptService.getContent())
                 .userId(userId)
                 .sessionId(sessionId)
                 .maxMessages(maxMessages)

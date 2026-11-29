@@ -16,14 +16,14 @@ import java.nio.file.Path;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-// @Component
+@Component
 public class PlayListGetter implements ToolsGlobalRegistry.GlobalFunction {
     public static final String TOOL_NAME = "get_playlist";
 
     @Resource
     private RuntimePathConfig runtimePathConfig;
 
-    @Tool(name = TOOL_NAME, description = "获取可播放的歌曲列表",returnDirect = false)
+    @Tool(name = TOOL_NAME, description = "获取可播放的歌曲清单。仅当用户没有指定歌名（如“随便放首歌”）时才调用；用户点名了歌曲请直接用 play_music 播放。", returnDirect = false)
     public String getPlayList() {
         try {
             Path playlistPath = Path.of(runtimePathConfig.getMusicDir(), "playlist.txt");

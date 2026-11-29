@@ -255,6 +255,28 @@ public class DeviceAppService {
             websocketData.put("version", 1);
             otaResponse.put("websocket", websocketData);
 
+            // --- 角色级设备行为配置（唤醒词 / 空闲提示与休眠），设备开机按此同步 NVS ---
+            RoleBO role = null;
+            try {
+                role = boundDevice.getRoleId() == null ? null : roleService.getBO(boundDevice.getRoleId());
+            } catch (Exception e) {
+                log.warn("读取角色设备行为配置失败, roleId={}, deviceId={}", boundDevice.getRoleId(), deviceId, e);
+            }
+            Map<String, Object> roleData = new HashMap<>();
+            roleData.put("role_id", boundDevice.getRoleId());
+            roleData.put("wake_word", role != null && StringUtils.hasText(role.getWakeWord()) ? role.getWakeWord() : "你好小智");
+            roleData.put("wake_word_type", role != null && StringUtils.hasText(role.getWakeWordType()) ? role.getWakeWordType() : "preset");
+            roleData.put("wake_word_version", role != null && role.getWakeWordVersion() != null ? role.getWakeWordVersion() : 1);
+            roleData.put("idle_hint_enabled", role == null || role.getIdleHintEnabled() == null || role.getIdleHintEnabled());
+            roleData.put("idle_hint_seconds", role != null && role.getIdleHintSeconds() != null ? role.getIdleHintSeconds() : 180);
+            roleData.put("idle_hint_text", role != null && StringUtils.hasText(role.getIdleHintText())
+                    ? role.getIdleHintText() : "主人你先忙，我休息一下");
+            roleData.put("idle_sleep_enabled", role == null || role.getIdleSleepEnabled() == null || role.getIdleSleepEnabled());
+            roleData.put("idle_sleep_seconds", role != null && role.getIdleSleepSeconds() != null ? role.getIdleSleepSeconds() : 600);
+            roleData.put("sleep_goodbye_text", role != null && StringUtils.hasText(role.getSleepGoodbyeText())
+                    ? role.getSleepGoodbyeText() : "主人再见哟");
+            otaResponse.put("role", roleData);
+
             // --- 同步设备信息 ---
             DeviceBO syncData = new DeviceBO();
             syncData.setDeviceId(boundDevice.getDeviceId());

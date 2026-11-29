@@ -42,6 +42,13 @@ public class SentenceHelper implements ChatConverter {
     // 最小句子长度（字符数）
     private static final int MIN_SENTENCE_LENGTH = 8;
 
+    // 逗号等停顿标点的切分门槛：太短就切会把一句话切碎，TTS 每段重新起调，听起来很"AI"
+    private static final int PAUSE_SPLIT_MIN_LENGTH = 24;
+
+    // 括号/星号内的动作、旁白（如“（歪着头）”“*摇尾巴*”），TTS 不能朗读
+    private static final Pattern STAGE_DIRECTION_PATTERN = Pattern.compile(
+            "[（(【\\[][^）)】\\]]{0,80}[）)】\\]]|\\*[^*]{1,40}\\*");
+
     // 上下文缓冲区最大长度（用于数字小数点检测等上下文判断）
     private static final int CONTEXT_BUFFER_MAX_LENGTH = 20;
 
@@ -95,18 +102,21 @@ public class SentenceHelper implements ChatConverter {
             if (isEndMark || isNewline) {
                 shouldSendSentence = true;
             } else if ((isPauseMark || isSpecialMark || isEmoji || containsKaomoji)
-                    && currentSentence.length() >= MIN_SENTENCE_LENGTH) {
+                    && currentSentence.length() >= PAUSE_SPLIT_MIN_LENGTH) {
                 shouldSendSentence = true;
             }
 
             if (shouldSendSentence && currentSentence.length() >= MIN_SENTENCE_LENGTH) {
                 String rawSentence = currentSentence.toString().trim();
+                // 已决定断句，无论清洗后是否为空都要消费掉，避免旁白字符无限累积
+                currentSentence.setLength(0);
+
                 List<String> moods = new ArrayList<>();
                 String cleanSentence = EmojiUtils.processSentence(rawSentence, moods);
+                cleanSentence = stripStageDirections(cleanSentence);
                 if (containsSubstantialContent(cleanSentence)) {
                     String mood = moods.isEmpty() ? null : moods.get(0);
                     sentences.add(new SentenceResult(cleanSentence, mood));
-                    currentSentence.setLength(0);
                 }
             }
 
@@ -124,10 +134,26 @@ public class SentenceHelper implements ChatConverter {
         if (rawSentence.isEmpty()) {
             return new SentenceResult("", null);
         }
+        currentSentence.setLength(0);
         List<String> moods = new ArrayList<>();
         String cleanSentence = EmojiUtils.processSentence(rawSentence, moods);
+        cleanSentence = stripStageDirections(cleanSentence);
         String mood = moods.isEmpty() ? null : moods.get(0);
         return new SentenceResult(cleanSentence, mood);
+    }
+
+    /**
+     * 去掉括号内的动作/旁白，避免 TTS 把“（歪着头，尾巴慢慢摇）”念出来。
+     * 剥离后可能出现孤立的括号或连续空白，一并清理。
+     */
+    private static String stripStageDirections(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        String cleaned = STAGE_DIRECTION_PATTERN.matcher(text).replaceAll("");
+        cleaned = cleaned.replaceAll("[（(【\\[）)】\\]]", "");
+        cleaned = cleaned.replaceAll("\\s{2,}", " ");
+        return cleaned.trim();
     }
 
     public void onToken(String token, FluxSink<SentenceResult> sink) {

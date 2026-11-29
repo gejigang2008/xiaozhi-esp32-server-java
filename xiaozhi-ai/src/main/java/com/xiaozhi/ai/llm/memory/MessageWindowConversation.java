@@ -21,9 +21,9 @@ public class MessageWindowConversation extends Conversation {
      * </ul>
      */
     @Builder
-    public MessageWindowConversation(String ownerId, Integer roleId, String sessionId, String roleDesc, Integer userId,
+    public MessageWindowConversation(String ownerId, Integer roleId, String sessionId, String roleDesc, String globalPrompt, Integer userId,
                                       int maxMessages, ChatMemory chatMemory, boolean sessionScoped){
-        super(ownerId, roleId, sessionId, roleDesc, userId);
+        super(ownerId, roleId, sessionId, roleDesc, globalPrompt, userId);
         this.maxMessages = maxMessages;
 
         List<Message> history = sessionScoped

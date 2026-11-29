@@ -77,4 +77,14 @@ cd web && npm install && npm run dev
 
 默认账号：`admin` / `123456`
 
-**用户使用手册**：[USER_MANUAL.md](./USER_MANUAL.md)（含管理员/普通用户角色与各模块操作说明）
+**用户使用手册**：[USER_MANUAL.md](./USER_MANUAL.md)（含管理员/普通用户角色与各模块操作说明；2026-06-29 Playwright 全菜单验证通过）
+
+**系统业务流程图**：[BUSINESS_FLOW.md](./BUSINESS_FLOW.md)（架构、设备接入、对话双通路、权限与配置流转）
+
+```powershell
+node scripts\verify-admin-login.mjs   # 登录冒烟
+node scripts\verify-all-pages.mjs     # 管理员全菜单巡检
+
+node scripts\ensure-test-user.mjs     # 创建普通用户测试账号
+node scripts\verify-regular-user.mjs  # 普通用户访问控制巡检
+```

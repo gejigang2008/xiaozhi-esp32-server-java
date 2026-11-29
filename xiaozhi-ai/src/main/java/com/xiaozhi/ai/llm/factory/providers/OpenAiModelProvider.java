@@ -60,8 +60,9 @@ public class OpenAiModelProvider implements ChatModelProvider {
         Double temperature = role.getTemperature();
         Double topP = role.getTopP();
         
+        // 不要手动设置 Content-Type：Spring AI 的默认头已 set 为 application/json，
+        // 这里再 add 会变成两个同名头，DeepSeek 等网关会直接返回 415。
         MultiValueMap<String, String> headers = new LinkedMultiValueMap<>();
-        headers.add("Content-Type", "application/json");
         
         // LM Studio不支持Http/2，所以需要强制使用HTTP/1.1
         var openAiApi = OpenAiApi.builder()
@@ -108,8 +109,9 @@ public class OpenAiModelProvider implements ChatModelProvider {
 
     @Override
     public EmbeddingModel createEmbeddingModel(ConfigBO config) {
+        // 不要手动设置 Content-Type：Spring AI 的默认头已 set 为 application/json，
+        // 这里再 add 会变成两个同名头，DeepSeek 等网关会直接返回 415。
         MultiValueMap<String, String> headers = new LinkedMultiValueMap<>();
-        headers.add("Content-Type", "application/json");
 
         var openAiApi = OpenAiApi.builder()
                 .apiKey(StringUtils.hasText(config.getApiKey()) ? new SimpleApiKey(config.getApiKey()) : new NoopApiKey())

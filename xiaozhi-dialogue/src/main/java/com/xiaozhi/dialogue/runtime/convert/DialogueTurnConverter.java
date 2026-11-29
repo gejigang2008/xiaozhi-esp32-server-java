@@ -103,6 +103,17 @@ public class DialogueTurnConverter {
                         log.warn("序列化工具调用详情失败", e);
                     }
                 }
+                // 记录本轮请求快照、token 用量与首字耗时
+                messageBO.setRequestJson(turn.getRequestJson());
+                messageBO.setLatencyMs((int) turn.getTimeToFirstToken().toMillis());
+                if (turn.getChatResponse() != null && turn.getChatResponse().getMetadata() != null) {
+                    messageBO.setModelName(turn.getChatResponse().getMetadata().getModel());
+                    var usage = turn.getChatResponse().getMetadata().getUsage();
+                    if (usage != null) {
+                        messageBO.setPromptTokens(usage.getPromptTokens());
+                        messageBO.setCompletionTokens(usage.getCompletionTokens());
+                    }
+                }
                 break;
             default:
                 break;

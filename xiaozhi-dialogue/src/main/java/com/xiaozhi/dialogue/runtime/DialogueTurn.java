@@ -47,6 +47,9 @@ public class DialogueTurn {
     private final AssistantMessage assistantMessage;
     private final Duration timeToFirstToken;
 
+    /** 本轮发送给 LLM 的完整 messages 快照（JSON） */
+    private final String requestJson;
+
     @Builder
     public DialogueTurn(
             UserMessage userMessage,
@@ -56,7 +59,8 @@ public class DialogueTurn {
             Instant userMessageCreatedAt,
             Instant assistantMessageCreatedAt,
             List<DialogueContext.ToolCallInfo> toolCallDetails,
-            List<ToolChainPair> toolChains) {
+            List<ToolChainPair> toolChains,
+            String requestJson) {
         Assert.notNull(userMessage, "用户消息对象不应该为NULL！");
         Assert.notNull(chatResponse, "大语言模型的响应对象不应该为NULL！");
         Assert.notNull(conversation, "会话对象不应该为NULL！");
@@ -71,6 +75,7 @@ public class DialogueTurn {
         this.assistantMessageCreatedAt = assistantMessageCreatedAt.truncatedTo(ChronoUnit.SECONDS);
         this.toolCallDetails = toolCallDetails != null ? toolCallDetails : List.of();
         this.toolChains = toolChains != null ? toolChains : List.of();
+        this.requestJson = requestJson;
         this.assistantMessage = chatResponse.getResult().getOutput();
     }
 

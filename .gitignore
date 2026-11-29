@@ -38,3 +38,8 @@ datasets/
 .cursor/
 .DS_Store
 CLAUDE.md
+
+# runtime logs
+logs/
+# compiled class files
+*.class

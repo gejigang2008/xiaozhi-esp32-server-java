@@ -49,6 +49,9 @@ public class WebChatService {
     @Resource
     private MessageService messageService;
 
+    @Resource
+    private com.xiaozhi.globalprompt.service.GlobalPromptService globalPromptService;
+
     @Value("${conversation.max-messages:16}")
     private int maxMessages;
 
@@ -91,6 +94,7 @@ public class WebChatService {
                 .ownerId(ownerId)
                 .roleId(role.getRoleId())
                 .roleDesc(role.getRoleDesc())
+                .globalPrompt(globalPromptService.getContent())
                 .userId(userId)
                 .sessionId(sessionId)
                 .sessionScoped(true)

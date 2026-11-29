@@ -34,4 +34,15 @@ public class RoleDO extends BaseDO {
     private Integer vadSilenceMs;
     private String isDefault;
     private String memoryType;
+
+    // --- 设备行为：唤醒词 / 空闲提示与休眠 ---
+    private String wakeWord;
+    private String wakeWordType;
+    private Integer wakeWordVersion;
+    private Boolean idleHintEnabled;
+    private Integer idleHintSeconds;
+    private String idleHintText;
+    private Boolean idleSleepEnabled;
+    private Integer idleSleepSeconds;
+    private String sleepGoodbyeText;
 }

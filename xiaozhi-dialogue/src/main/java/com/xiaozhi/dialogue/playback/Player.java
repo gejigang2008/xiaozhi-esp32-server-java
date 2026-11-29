@@ -169,6 +169,40 @@ public abstract class Player {
     }
 
     /**
+     * 播放本地音乐文件：以 24kHz / 96kbps / MUSIC 编码下行。
+     * 设备 I2S 输出本身是 24kHz，这样能保留到 12kHz 频响；若走 TTS 的 16k 语音链路，
+     * 8kHz 以上会被截掉，儿歌听起来就"闷"。
+     */
+    public void playMusic(String songName, Path audioPath) {
+        File audioFile = audioPath.toFile();
+        if (!audioFile.exists()) {
+            log.error("音频文件不存在: {}", audioPath);
+            return;
+        }
+        try {
+            byte[] pcm = AudioUtils.mp3ToPcmAt(audioPath.toString(), AudioUtils.DOWNLINK_SAMPLE_RATE);
+            // 小喇叭的低频浑浊/高频滚降做一次音色补偿（只作用于音乐，不影响 TTS）
+            pcm = AudioUtils.applyMusicTone(pcm, AudioUtils.DOWNLINK_SAMPLE_RATE);
+            OpusProcessor musicEncoder = OpusProcessor.forMusic(
+                    AudioUtils.DOWNLINK_SAMPLE_RATE, AudioUtils.MUSIC_BITRATE);
+            List<byte[]> frames = musicEncoder.pcmToOpus(pcm, false);
+            if (frames.isEmpty()) {
+                log.warn("音乐编码结果为空: {}", songName);
+                return;
+            }
+            List<Speech> speeches = new java.util.ArrayList<>(frames.size());
+            boolean first = true;
+            for (byte[] frame : frames) {
+                speeches.add(first ? Speech.ofOpus(frame, songName) : Speech.ofOpus(frame));
+                first = false;
+            }
+            play(Flux.fromIterable(speeches));
+        } catch (Exception e) {
+            log.error("音乐播放失败: {}", audioPath, e);
+        }
+    }
+
+    /**
      * 检查播放器是否有内容正在播放或待播放。
      * 基类默认实现等同于isPlaying()，子类可覆盖以包含队列等状态判断。
      * 用于打断判断，比isPlaying()更全面。

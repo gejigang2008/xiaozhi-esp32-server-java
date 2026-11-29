@@ -37,6 +37,8 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         Map<String, String> headers = getHeadersFromSession(session);
         String deviceIdAuth = headers.get("device-id");
         String token = headers.get("Authorization");
+        log.info("WebSocket连接建立 - SessionId: {}, DeviceIdHeader: {}, Uri: {}, Headers: {}",
+                session.getId(), deviceIdAuth, session.getUri(), headers);
         if (deviceIdAuth == null || deviceIdAuth.isEmpty()) {
             log.error("设备ID为空");
             try {
@@ -61,6 +63,8 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         ChatSession chatSession = sessionManager.getSession(sessionId);
         DeviceBO device = chatSession != null ? chatSession.getDevice() : null;
         String payload = message.getPayload();
+        log.info("收到设备文本消息 - SessionId: {}, DeviceId: {}, Payload: {}",
+                sessionId, device != null ? device.getDeviceId() : null, payload);
 
         try {
             var msg = JsonUtil.fromJson(payload, Message.class);
@@ -94,8 +98,11 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         ChatSession chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null || chatSession.getDevice() == null) {
+            log.warn("收到设备二进制消息但会话或设备不存在 - SessionId: {}", sessionId);
             return;
         }
+        log.debug("收到设备音频帧 - SessionId: {}, DeviceId: {}, FrameBytes: {}",
+                sessionId, chatSession.getDevice().getDeviceId(), message.getPayload().array().length);
         messageHandler.handleBinaryMessage(sessionId, message.getPayload().array());
     }
 
@@ -159,6 +166,8 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
                 .setAudioParams(AudioParams.Opus);
 
         try {
+            log.info("发送hello响应 - SessionId: {}, Response: {}",
+                    sessionId, JsonUtil.toJson(resp));
             session.sendMessage(new TextMessage(JsonUtil.toJson(resp)));
             if(message.getFeatures() != null && message.getFeatures().getMcp()) {
                 //如果客户端开启mcp协议，异步初始化MCP工具

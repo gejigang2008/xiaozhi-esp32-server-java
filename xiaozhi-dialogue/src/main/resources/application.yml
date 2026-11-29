@@ -6,6 +6,11 @@
 server:
   port: 8092
 
+# 空闲会话超时：设备待机保持 WebSocket 时，避免 60 秒就被回收（休眠由设备侧按角色配置控制）
+inactive:
+  timeout:
+    seconds: 900
+
 spring:
   # Flyway Migration 只在 server 执行，dialogue 不执行，避免多实例重复迁移
   flyway:
@@ -106,3 +111,10 @@ sa-token:
   is-read-header: true
   token-prefix: Bearer
   jwt-secret-key: xiaozhi-esp32-server-java-jwt-secret-key
+
+# LLM 计价（记录页金额计算，单位：元/百万 token）
+llm:
+  pricing:
+    input-per-million: 2.0
+    output-per-million: 8.0
+

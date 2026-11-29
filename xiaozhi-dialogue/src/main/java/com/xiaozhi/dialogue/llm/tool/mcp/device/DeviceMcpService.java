@@ -294,6 +294,10 @@ public class DeviceMcpService {
 
     public DeviceMcpMessage sendMcpRequest(ChatSession chatSession, DeviceMcpMessage mcpMessage) {
         Long id = mcpMessage.getPayload().getId();
+        log.info("发送MCP请求给设备 - SessionId: {}, DeviceId: {}, Request: {}",
+                chatSession.getSessionId(),
+                chatSession.getDevice() != null ? chatSession.getDevice().getDeviceId() : null,
+                JsonUtil.toJson(mcpMessage));
         CompletableFuture<DeviceMcpMessage> future = new CompletableFuture<>();
         chatSession.sendTextMessage(JsonUtil.toJson(mcpMessage));
         chatSession.getDeviceMcpHolder().getMcpPendingRequests().put(id, future);
@@ -301,6 +305,12 @@ public class DeviceMcpService {
         DeviceMcpMessage response = null;
         try {
             response = future.get(30, TimeUnit.SECONDS);
+            if (response != null) {
+                log.info("收到设备MCP响应 - SessionId: {}, DeviceId: {}, Response: {}",
+                        chatSession.getSessionId(),
+                        chatSession.getDevice() != null ? chatSession.getDevice().getDeviceId() : null,
+                        JsonUtil.toJson(response));
+            }
         } catch (Exception e) {
             log.error("SessionId: {}, Error sending MCP request：{}", chatSession.getSessionId(), e);
             chatSession.getDeviceMcpHolder().getMcpPendingRequests().remove(id);

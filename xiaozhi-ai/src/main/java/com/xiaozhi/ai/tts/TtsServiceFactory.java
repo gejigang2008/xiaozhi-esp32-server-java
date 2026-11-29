@@ -81,6 +81,7 @@ public class TtsServiceFactory {
             case "xfyun" -> new XfyunTtsService(config, voiceName, pitch, speed, outputPath);
             case "minimax" -> new MiniMaxTtsService(config, voiceName, pitch, speed, outputPath);
             case "tencent" -> new TencentTtsService(config, voiceName, pitch, speed, outputPath);
+            case "deepseek" -> new DeepSeekTtsService(config, voiceName, pitch, speed, outputPath);
             case "sherpa-onnx" -> new SherpaOnnxTtsService(
                     config,
                     voiceName,

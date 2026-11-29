@@ -23,6 +23,9 @@ public interface MessageService {
 
     int deleteByDeviceId(String deviceId);
 
+    /** 删除早于指定天数之前的消息记录（记录保留策略） */
+    int deleteOlderThan(int days);
+
     MessageBO getBO(Integer messageId);
 
     int saveAll(List<MessageBO> messages);

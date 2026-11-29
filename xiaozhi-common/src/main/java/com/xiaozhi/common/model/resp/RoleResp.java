@@ -79,6 +79,33 @@ public class RoleResp {
     @Schema(description = "记忆类型")
     private String memoryType;
 
+    @Schema(description = "唤醒词")
+    private String wakeWord;
+
+    @Schema(description = "唤醒词类型：preset=预置词(WakeNet) / custom=自定义词(MultiNet)")
+    private String wakeWordType;
+
+    @Schema(description = "唤醒配置版本")
+    private Integer wakeWordVersion;
+
+    @Schema(description = "空闲提示音开关")
+    private Boolean idleHintEnabled;
+
+    @Schema(description = "空闲多少秒后播提示音")
+    private Integer idleHintSeconds;
+
+    @Schema(description = "空闲提示文案")
+    private String idleHintText;
+
+    @Schema(description = "空闲自动休眠开关")
+    private Boolean idleSleepEnabled;
+
+    @Schema(description = "空闲多少秒后告别并休眠")
+    private Integer idleSleepSeconds;
+
+    @Schema(description = "休眠前告别文案")
+    private String sleepGoodbyeText;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

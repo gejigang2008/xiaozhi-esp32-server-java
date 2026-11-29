@@ -2,6 +2,7 @@ package com.xiaozhi.communication.domain;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.xiaozhi.utils.AudioUtils;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -18,6 +19,7 @@ public class AudioParams {
     public static final AudioParams Opus = new AudioParams()
             .setChannels(1)
             .setFormat("opus")
-            .setSampleRate(16000)
+            // 与设备固件一致：24kHz 下行，设备端原生解码/输出，不重采样
+            .setSampleRate(AudioUtils.DOWNLINK_SAMPLE_RATE)
             .setFrameDuration(60);
 }

@@ -59,10 +59,10 @@ public class SummaryConversation extends Conversation {
     private boolean summarizing = false;
 
     @Builder
-    public SummaryConversation(String ownerId, Integer roleId, String sessionId, String roleDesc, Integer userId,
+    public SummaryConversation(String ownerId, Integer roleId, String sessionId, String roleDesc, String globalPrompt, Integer userId,
                                PromptTemplate initSummarizerPromptTemplate, PromptTemplate againSummarizerPromptTemplate,
                                ChatMemory chatMemory, ChatModel chatModel, int maxMessages, int batchSize){
-        super(ownerId, roleId, sessionId, roleDesc, userId);
+        super(ownerId, roleId, sessionId, roleDesc, globalPrompt, userId);
         Assert.notNull(initSummarizerPromptTemplate, "initSummarizerPromptTemplate must not be null");
         this.initSummarizerPromptTemplate = initSummarizerPromptTemplate;
 

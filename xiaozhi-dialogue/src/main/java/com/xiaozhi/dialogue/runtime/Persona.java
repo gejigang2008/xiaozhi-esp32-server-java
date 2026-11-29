@@ -115,6 +115,22 @@ public class Persona {
      * @param userMessage         用户消息
      * @param useFunctionCall 是否使用函数调用
      */
+    /** 生成本轮请求 messages 的快照（JSON），用于记录页展示 */
+    private static String toRequestJson(List<Message> messages) {
+        try {
+            List<java.util.Map<String, String>> list = new java.util.ArrayList<>();
+            for (Message m : messages) {
+                java.util.Map<String, String> item = new java.util.LinkedHashMap<>();
+                item.put("role", m.getMessageType().getValue());
+                item.put("content", m.getText() == null ? "" : m.getText());
+                list.add(item);
+            }
+            return com.xiaozhi.utils.JsonUtil.toJson(list);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private Flux<ChatResponse> chatStream(Instant now, UserMessage userMessage, boolean useFunctionCall) {
         // userSpeechPath 从 session 中获取，避免参数层层穿透
         Path userSpeechPath = getSession().getUserAudioPath();
@@ -146,6 +162,7 @@ public class Persona {
         String location = currentSession.getDevice() != null ? currentSession.getDevice().getLocation() : null;
         ConversationContext ctx = new ConversationContext(location);
         List<Message> messages = conversation.messages(ctx);
+        String requestJson = toRequestJson(messages);
         Prompt prompt = new Prompt(messages, chatOptions);
 
         Flux<ChatResponse> chatFlux = chatModel.stream(prompt)
@@ -182,6 +199,7 @@ public class Persona {
                     .assistantMessageCreatedAt(ttft.get())
                     .toolCallDetails(toolCallDetails)
                     .toolChains(allChains)
+                    .requestJson(requestJson)
                     .build();
             // UserMessage 的时间戳应在 DialogueTurn 中注入，与 Conversation 持有的是同一个 UserMessage。
             dialogueTurn.injectInstants();

@@ -56,6 +56,8 @@ public class WebSocketSession extends ChatSession {
 
     @Override
     public void sendTextMessage(String message) {
+        log.info("发送文本消息给设备 - SessionId: {}, DeviceId: {}, Message: {}",
+                getSessionId(), getDevice() != null ? getDevice().getDeviceId() : null, message);
         try {
             session.sendMessage(new TextMessage(message));
         } catch (IOException e) {
@@ -65,6 +67,9 @@ public class WebSocketSession extends ChatSession {
 
     @Override
     public void sendBinaryMessage(byte[] message) {
+        log.debug("发送音频帧给设备 - SessionId: {}, DeviceId: {}, FrameBytes: {}",
+                getSessionId(), getDevice() != null ? getDevice().getDeviceId() : null,
+                message != null ? message.length : 0);
         try {
             session.sendMessage(new BinaryMessage(message));
         } catch (IOException e) {

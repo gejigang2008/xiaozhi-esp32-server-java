@@ -11,10 +11,6 @@ import io.jsonwebtoken.lang.Assert;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.gagravarr.opus.OpusAudioData;
-import org.gagravarr.opus.OpusFile;
-import org.gagravarr.opus.OpusInfo;
-import org.gagravarr.opus.OpusTags;
 import com.xiaozhi.common.model.bo.MessageBO;
 
 import java.io.FileNotFoundException;
@@ -43,7 +39,7 @@ public class OpusRecorder {
     private final StorageServiceFactory storageServiceFactory;
 
     private Path audioPath;
-    private OpusFile opusFile;
+    private OggOpusWriter opusWriter;
     private Instant opusFileCreatedAt;
 
     @Getter
@@ -58,7 +54,7 @@ public class OpusRecorder {
     }
 
     public void onSendStart() {
-        if (opusFile != null) {
+        if (opusWriter != null) {
             closeOpusFile();
         }
     }
@@ -68,11 +64,15 @@ public class OpusRecorder {
             aecService.feedReference(session.getSessionId(), opusFrame);
         }
 
-        if (opusFile == null && assistantMessageCreatedAt != null) {
+        if (opusWriter == null && assistantMessageCreatedAt != null) {
             openOpusFile();
         }
-        if (opusFile != null) {
-            opusFile.writeAudioData(new OpusAudioData(opusFrame));
+        if (opusWriter != null) {
+            try {
+                opusWriter.writePacket(opusFrame);
+            } catch (IOException e) {
+                log.error("写入 Opus 音频帧失败", e);
+            }
         }
     }
 
@@ -87,17 +87,10 @@ public class OpusRecorder {
             Files.createDirectories(audioPath.getParent());
             try {
                 FileOutputStream fos = new FileOutputStream(audioPath.toFile());
-                OpusInfo oi = new OpusInfo();
-                oi.setSampleRate(AudioUtils.SAMPLE_RATE);
-                oi.setNumChannels(AudioUtils.CHANNELS);
-                oi.setPreSkip(0);
-
-                OpusTags ot = new OpusTags();
-                ot.addComment("TITLE", "Xiaozhi TTS Audio");
-                ot.addComment("ARTIST", "Xiaozhi ESP32 Server");
-
-                opusFile = new OpusFile(fos, oi, ot);
+                opusWriter = new OggOpusWriter(fos, AudioUtils.SAMPLE_RATE, AudioUtils.CHANNELS);
             } catch (FileNotFoundException e) {
+                throw new RuntimeException(e);
+            } catch (IOException e) {
                 throw new RuntimeException(e);
             }
         } catch (IOException ex) {
@@ -107,13 +100,13 @@ public class OpusRecorder {
     }
 
     public void closeOpusFile() {
-        if (opusFile == null) {
+        if (opusWriter == null) {
             return;
         }
         try {
-            opusFile.close();
+            opusWriter.close();
             log.info("Opus音频文件已生成: {}", audioPath);
-            opusFile = null;
+            opusWriter = null;
             updateMessage();
         } catch (IOException e) {
             log.error("无法关闭Opus音频文件!", e);

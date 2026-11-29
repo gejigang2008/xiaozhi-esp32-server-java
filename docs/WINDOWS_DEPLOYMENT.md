@@ -436,4 +436,6 @@ CREATE DATABASE xiaozhi CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 - [WINDOWS_DEBUG.md](./WINDOWS_DEBUG.md) — IDE 调试、断点、日志级别
 - [DOCKER.md](./DOCKER.md) — Docker 全量部署
 - [CENTOS_DEVELOPMENT.md](./CENTOS_DEVELOPMENT.md) — Linux 生产部署参考
-- [FIRMWARE-BUILD.md](./FIRMWARE-BUILD.md) — ESP32 固件编译与烧录
+- [INTEGRATION.md](./INTEGRATION.md) — 双仓库对接总览与联调清单
+- [FIRMWARE-BUILD.md](./FIRMWARE-BUILD.md) — 指向 `xiaozhi-esp32` 固件编译文档
+- 固件仓库 [docs/BUILD.md](../xiaozhi-esp32/docs/BUILD.md) — ESP32 编译与烧录（主文档）

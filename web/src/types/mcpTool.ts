@@ -7,6 +7,7 @@
  */
 export interface SystemGlobalToolSummary {
   name: string
+  label?: string
   description: string
 }
 
@@ -15,6 +16,7 @@ export interface SystemGlobalToolSummary {
  */
 export interface McpToolItem {
   name: string
+  label?: string
   description: string
   inputSchema: string
   inputSchemaData: McpToolSchemaProperty[]

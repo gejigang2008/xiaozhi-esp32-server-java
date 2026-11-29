@@ -46,11 +46,94 @@ const {
   loadData,
 } = useTable<SummaryMemory | ChatMemory>()
 
+// 一问一答合并成一行：接口按时间倒序返回，先转正序配对，再翻回倒序
+const pairedRows = computed(() => {
+  const rows = [...(((data.value as unknown) as any[]) || [])].reverse()
+  const merged: any[] = []
+  let pending: any = null
+  for (const r of rows) {
+    if (r.sender === 'user') {
+      if (pending) merged.push(pending)
+      pending = {
+        ...r,
+        messageId: r.messageId,
+        userMessageId: r.messageId,
+        assistantMessageId: null,
+        question: r.message || '',
+        answer: '',
+        userAudio: r.audioPath || '',
+        assistantAudio: '',
+        toolCalls: null
+      }
+    } else if (r.sender === 'assistant') {
+      const usage = {
+        promptTokens: r.promptTokens,
+        completionTokens: r.completionTokens,
+        cost: r.cost,
+        latencyMs: r.latencyMs,
+        modelName: r.modelName,
+        requestJson: r.requestJson
+      }
+      if (pending) {
+        Object.assign(pending, usage, {
+          answer: r.message || '',
+          assistantAudio: r.audioPath || '',
+          assistantMessageId: r.messageId,
+          toolCalls: r.toolCalls || null
+        })
+        merged.push(pending)
+        pending = null
+      } else {
+        merged.push({
+          ...r,
+          ...usage,
+          question: '',
+          answer: r.message || '',
+          userAudio: '',
+          assistantAudio: r.audioPath || '',
+          userMessageId: null,
+          assistantMessageId: r.messageId
+        })
+      }
+    }
+  }
+  if (pending) merged.push(pending)
+  return merged.reverse()
+})
+
+async function handleDeletePair(record: any) {
+  loading.value = true
+  try {
+    if (record.userMessageId) await deleteMessage(record.userMessageId)
+    if (record.assistantMessageId) await deleteMessage(record.assistantMessageId)
+    antMessage.success(t('common.deleteSuccess'))
+    await fetchMemoryData()
+  } catch (e) {
+    console.error('delete record failed', e)
+    antMessage.error(t('common.deleteFailed'))
+  } finally {
+    loading.value = false
+  }
+}
+
 // 使用导出 composable
 const { exporting, exportToExcel } = useExport()
 
 // 事件总线
 const stopAllAudioBus = useEventBus<void>('stop-all-audio')
+
+// 请求详情弹窗
+const detailVisible = ref(false)
+const detailJson = ref('')
+
+function showRequestDetail(record: any) {
+  try {
+    detailJson.value = JSON.stringify(JSON.parse(record.requestJson), null, 2)
+  } catch {
+    detailJson.value = record.requestJson
+  }
+  detailVisible.value = true
+}
 
 // 角色下拉（滚动加载）
 const {
@@ -125,33 +208,63 @@ const columns = computed(() => {
     return [
       ...baseColumns,
       {
-        title: t('message.messageSender'),
-        dataIndex: 'sender',
-        width: 100,
+        title: '问题',
+        dataIndex: 'question',
+        width: 260,
         align: 'center' as const,
       },
       {
-        title: t('message.toolCalls'),
-        dataIndex: 'messageType',
-        width: 250,
-        align: 'center' as const,
-      },
-      {
-        title: t('message.messageContent'),
-        dataIndex: 'message',
+        title: '回答',
+        dataIndex: 'answer',
         width: 300,
         align: 'center' as const,
       },
       {
-        title: t('message.voice'),
-        dataIndex: 'audioPath',
-        width: 400,
+        title: '用户音频',
+        dataIndex: 'userAudio',
+        width: 220,
+        align: 'center' as const,
+      },
+      {
+        title: '助手音频',
+        dataIndex: 'assistantAudio',
+        width: 220,
+        align: 'center' as const,
+      },
+      {
+        title: '输入Token',
+        dataIndex: 'promptTokens',
+        width: 100,
+        align: 'center' as const,
+      },
+      {
+        title: '输出Token',
+        dataIndex: 'completionTokens',
+        width: 100,
+        align: 'center' as const,
+      },
+      {
+        title: '金额(元)',
+        dataIndex: 'cost',
+        width: 110,
+        align: 'center' as const,
+      },
+      {
+        title: '首字耗时',
+        dataIndex: 'latencyMs',
+        width: 100,
+        align: 'center' as const,
+      },
+      {
+        title: '请求详情',
+        dataIndex: 'detail',
+        width: 90,
         align: 'center' as const,
       },
       {
         title: t('table.action'),
         dataIndex: 'operation',
-        width: 160,
+        width: 90,
         fixed: 'right' as const,
         align: 'center' as const,
       },
@@ -470,7 +583,7 @@ onMounted(async () => {
         v-if="memoryType === 'chat'"
         row-key="messageId"
         :columns="columns"
-        :data-source="data"
+        :data-source="pairedRows"
         :loading="loading"
         :pagination="pagination"
         :scroll="{ x: 800 }"
@@ -530,6 +643,52 @@ onMounted(async () => {
             </a-tooltip>
           </template>
 
+          <!-- 用量与详情 -->
+          <template v-else-if="column.dataIndex === 'promptTokens'">
+            <span>{{ record.promptTokens != null ? record.promptTokens : '-' }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'completionTokens'">
+            <span>{{ record.completionTokens != null ? record.completionTokens : '-' }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'cost'">
+            <span>{{ record.cost != null ? '¥' + Number(record.cost).toFixed(4) : '-' }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'latencyMs'">
+            <span>{{ record.latencyMs != null ? record.latencyMs + 'ms' : '-' }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'detail'">
+            <a v-if="record.requestJson" @click="showRequestDetail(record)">详情</a>
+            <span v-else>-</span>
+          </template>
+
+          <!-- 合并行：问题 / 回答 -->
+          <template v-else-if="column.dataIndex === 'question'">
+            <a-tooltip :title="record.question" :mouse-enter-delay="0.5" placement="topLeft">
+              <span v-if="record.question" class="ellipsis-text">{{ record.question }}</span>
+              <span v-else>-</span>
+            </a-tooltip>
+          </template>
+          <template v-else-if="column.dataIndex === 'answer'">
+            <a-tooltip :title="record.answer" :mouse-enter-delay="0.5" placement="topLeft">
+              <span v-if="record.answer" class="ellipsis-text">{{ record.answer }}</span>
+              <span v-else>-</span>
+            </a-tooltip>
+          </template>
+
+          <!-- 合并行：用户音频 / 助手音频 -->
+          <template v-else-if="column.dataIndex === 'userAudio'">
+            <div v-if="hasValidAudio(record.userAudio)" class="audio-player-container">
+              <AudioPlayer :audio-url="record.userAudio" />
+            </div>
+            <span v-else>{{ t('message.noAudio') }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'assistantAudio'">
+            <div v-if="hasValidAudio(record.assistantAudio)" class="audio-player-container">
+              <AudioPlayer :audio-url="record.assistantAudio" />
+            </div>
+            <span v-else>{{ t('message.noAudio') }}</span>
+          </template>
+
           <!-- 音频列 -->
           <template v-else-if="column.dataIndex === 'audioPath'">
             <div v-if="hasValidAudio(record.audioPath)" class="audio-player-container">
@@ -546,7 +705,7 @@ onMounted(async () => {
                 :permissions="{ delete: 'system:role:memory:chat:delete' }"
                 :show-delete="record.state !== '0'"
                 :delete-title="t('message.confirmDeleteMessage')"
-                @delete="() => handleDeleteMessage(record)"
+                @delete="() => handleDeletePair(record)"
               />
             </a-space>
           </template>
@@ -594,6 +753,16 @@ onMounted(async () => {
 
     </a-card>
 
+    <!-- 请求详情弹窗 -->
+    <a-modal
+      v-model:open="detailVisible"
+      :title="'请求详情'"
+      width="920px"
+      :footer="null"
+    >
+      <pre class="request-json">{{ detailJson }}</pre>
+    </a-modal>
+
     <!-- 回到顶部 -->
     <a-back-top />
   </div>
@@ -640,5 +809,16 @@ onMounted(async () => {
   line-height: 1.5;
   max-height: 200px;
   overflow-y: auto;
+}
+
+// 完整请求 JSON 展示
+.request-json {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  line-height: 1.6;
+  max-height: 60vh;
+  overflow: auto;
 }
 </style>

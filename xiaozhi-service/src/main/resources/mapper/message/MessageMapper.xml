@@ -16,6 +16,12 @@
         m.source,
         m.roleId,
         r.roleName,
+        m.modelName,
+        m.promptTokens,
+        m.completionTokens,
+        m.cost,
+        m.latencyMs,
+        m.requestJson,
         m.createTime,
         m.updateTime
     </sql>

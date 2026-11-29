@@ -194,6 +194,38 @@ export function useRoleManager() {
         })
       }
 
+      // DeepSeek 官方 TTS：stella（女声，默认）、tide（男声）
+      const deepseekConfig = ttsConfigs.value.find(c => c.provider === 'deepseek')
+      if (deepseekConfig) {
+        const deepseekVoices = [
+          { label: '海星 stella（女声）', value: 'stella' },
+          { label: '暗潮 tide（男声）', value: 'tide' }
+        ]
+        deepseekVoices.forEach((v) => {
+          voices.push({
+            label: v.label,
+            value: v.value,
+            gender: '',
+            provider: 'deepseek',
+            ttsId: deepseekConfig.configId
+          })
+        })
+      }
+
+      // 其他 TTS 提供方：用配置名作为默认音色，保证角色里能选中
+      const handledProviders = new Set<string>(['edge', 'sherpa-onnx', 'deepseek', ...Object.keys(providerVoicesMap)])
+      ttsConfigs.value.forEach((cfg) => {
+        if (handledProviders.has(cfg.provider)) return
+        const voiceValue = (cfg.configName || '').trim() || 'default'
+        voices.push({
+          label: `${voiceValue} (${formatProviderName(cfg.provider)})`,
+          value: voiceValue,
+          gender: '',
+          provider: cfg.provider as VoiceProvider,
+          ttsId: cfg.configId
+        })
+      })
+
       allVoices.value = voices
     } catch (error) {
       console.error('加载语音列表失败:', error)
@@ -316,7 +348,8 @@ export function useRoleManager() {
       'sherpa-onnx': 'Sherpa-ONNX',
       coze: 'Coze',
       dify: 'Dify',
-      xingchen: 'XingChen'
+      xingchen: 'XingChen',
+      deepseek: 'DeepSeek'
     }
     return names[provider] || provider.charAt(0).toUpperCase() + provider.slice(1)
   }
@@ -332,7 +365,8 @@ export function useRoleManager() {
       volcengine: 'blue',
       xfyun: 'cyan',
       minimax: 'red',
-      'sherpa-onnx': 'purple'
+      'sherpa-onnx': 'purple',
+      deepseek: 'blue'
     }
     return colors[provider || 'edge'] || 'green'
   }

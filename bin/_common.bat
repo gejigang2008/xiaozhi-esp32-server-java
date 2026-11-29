@@ -20,6 +20,7 @@ if /i "%~1"=="do_start_all" goto :do_start_all
 if /i "%~1"=="do_stop_all" goto :do_stop_all
 if /i "%~1"=="do_status_all" goto :do_status_all
 if /i "%~1"=="do_restart_all" goto :do_restart_all
+if /i "%~1"=="do_build_all" goto :do_build_all
 
 echo [xiaozhi] 错误：无效的 _common.bat 入口 "%~1"
 exit /b 1
@@ -117,6 +118,14 @@ echo [xiaozhi] 正在重启全部服务...
 call :do_stop_all_internal
 timeout /t 2 /nobreak >nul
 goto :start_all_body
+
+:do_build_all
+call :init_console
+call :ensure_dirs
+call :run_build
+if errorlevel 1 exit /b 1
+echo [xiaozhi] full rebuild finished
+exit /b 0
 
 :do_stop_all_internal
 call :stop_web
@@ -349,14 +358,17 @@ for /f "tokens=2-7 delims=|" %%A in ("!ST_LINE!") do (
   set "ST_HEALTH=%%F"
 )
 if /i "!ST_STATE!"=="RUNNING" (
-  set "ST_ICON=[运行]"
+  set "ST_ICON=[正常]"
   set "ST_COLOR="
 ) else (
-  set "ST_ICON=[停止]"
+  set "ST_ICON=[异常]"
 )
 set "ST_EXTRA="
 if not "!ST_HEALTH!"=="" if not "!ST_HEALTH!"=="UP" (
-  if /i "!ST_STATE!"=="RUNNING" set "ST_EXTRA=  health=!ST_HEALTH!"
+  if /i "!ST_STATE!"=="RUNNING" (
+    set "ST_ICON=[异常]"
+    set "ST_EXTRA=  health=!ST_HEALTH!"
+  )
 )
 if /i "!ST_STATE!"=="RUNNING" (
   echo   !ST_ICON! !ST_SVC!  port=!ST_PRT!  pid=!ST_PID!  source=!ST_SRC!!ST_EXTRA!

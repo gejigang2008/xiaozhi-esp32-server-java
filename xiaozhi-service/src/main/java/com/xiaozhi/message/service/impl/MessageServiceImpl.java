@@ -125,6 +125,22 @@ public class MessageServiceImpl implements MessageService {
         return messageDO == null ? null : messageConvert.toBO(messageDO);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${llm.pricing.input-per-million:2.0}")
+    private double inputPricePerMillion;
+
+    @org.springframework.beans.factory.annotation.Value("${llm.pricing.output-per-million:8.0}")
+    private double outputPricePerMillion;
+
+    @Override
+    public int deleteOlderThan(int days) {
+        if (days <= 0) {
+            return 0;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(days);
+        return messageMapper.delete(new LambdaQueryWrapper<MessageDO>()
+                .lt(MessageDO::getCreateTime, cutoff));
+    }
+
     @Override
     @Transactional
     public int saveAll(List<MessageBO> messages) {
@@ -136,6 +152,7 @@ public class MessageServiceImpl implements MessageService {
         LocalDate today = LocalDate.now();
         int rows = 0;
         for (MessageBO message : messages) {
+            applyCost(message);
             MessageDO messageDO = messageConvert.toDO(message);
             if (!StringUtils.hasText(messageDO.getState())) {
                 messageDO.setState(MessageBO.STATE_ENABLED);
@@ -157,6 +174,23 @@ public class MessageServiceImpl implements MessageService {
             }
         }
         return rows;
+    }
+
+    /** 按 token 用量与配置单价计算金额（仅 assistant 且有 token 时） */
+    private void applyCost(MessageBO message) {
+        if (message == null || message.getCost() != null) {
+            return;
+        }
+        if (!MessageBO.SENDER_ASSISTANT.equals(message.getSender())) {
+            return;
+        }
+        int in = message.getPromptTokens() == null ? 0 : message.getPromptTokens();
+        int out = message.getCompletionTokens() == null ? 0 : message.getCompletionTokens();
+        if (in == 0 && out == 0) {
+            return;
+        }
+        double cost = in / 1_000_000.0 * inputPricePerMillion + out / 1_000_000.0 * outputPricePerMillion;
+        message.setCost(BigDecimal.valueOf(cost).setScale(6, java.math.RoundingMode.HALF_UP));
     }
 
     @Override

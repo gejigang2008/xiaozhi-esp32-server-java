@@ -71,7 +71,7 @@ public class MessageSender {
         messageJson.set("commands", objectMapper.valueToTree(commands));
 
         String jsonMessage = messageJson.toString();
-        log.debug("sendIotCommandMessage发送iot消息 - SessionId: {}, Message: {}", session.getSessionId(), messageJson);
+        log.info("sendIotCommandMessage发送iot消息 - SessionId: {}, Message: {}", session.getSessionId(), jsonMessage);
         sendTextMessage(session, jsonMessage);
     }
 

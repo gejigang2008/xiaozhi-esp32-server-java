@@ -127,15 +127,38 @@ public class DeviceController extends BaseController {
         @Parameter(description = "设备ID") @RequestHeader(value = "Device-Id", required = false) String deviceIdHeader,
         @RequestBody(required = false) String requestBody,
         HttpServletRequest request) {
+        log.info("收到设备OTA请求 - Method: {}, Uri: {}, QueryString: {}, Device-Id Header: {}, Client-Id Header: {}, Client-Ip: {}, User-Agent: {}, Content-Type: {}, Activation-Version: {}, Accept-Language: {}, Protocol-Version: {}, Authorization: {}, Body: {}",
+                request.getMethod(), request.getRequestURI(), deviceIdHeader,
+                request.getQueryString(), request.getHeader("Client-Id"),
+                RequestContextUtils.getClientIp(request), request.getHeader("User-Agent"),
+                request.getHeader("Content-Type"), request.getHeader("Activation-Version"),
+                request.getHeader("Accept-Language"), request.getHeader("Protocol-Version"),
+                request.getHeader("Authorization"),
+                requestBody);
         try {
             OtaReq otaReq = parseOtaRequest(deviceIdHeader, requestBody, request);
+            log.info("OTA请求解析结果 - DeviceId: {}, ChipModel: {}, Version: {}, WifiName: {}, Type: {}, Ip: {}",
+                    otaReq.getDeviceId(), otaReq.getChipModelName(), otaReq.getVersion(),
+                    otaReq.getWifiName(), otaReq.getType(), otaReq.getIp());
             Map<String, Object> otaResponse = deviceAppService.handleOta(otaReq);
-            return buildJsonResponse(HttpStatus.OK, otaResponse);
+            ResponseEntity<byte[]> response = buildJsonResponse(HttpStatus.OK, otaResponse);
+            log.info("OTA响应 - DeviceId: {}, Status: {}, Response: {}",
+                    otaReq.getDeviceId(), response.getStatusCode().value(),
+                    new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+            return response;
         } catch (IllegalArgumentException e) {
-            return buildJsonResponse(HttpStatus.BAD_REQUEST, Map.of("error", e.getMessage()));
+            ResponseEntity<byte[]> response = buildJsonResponse(HttpStatus.BAD_REQUEST, Map.of("error", e.getMessage()));
+            log.warn("OTA请求参数错误 - DeviceId: {}, Status: {}, Response: {}",
+                    deviceIdHeader, response.getStatusCode().value(),
+                    new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8), e);
+            return response;
         } catch (RuntimeException e) {
             log.error("处理OTA请求失败", e);
-            return buildJsonResponse(HttpStatus.INTERNAL_SERVER_ERROR, Map.of("error", "处理请求失败"));
+            ResponseEntity<byte[]> response = buildJsonResponse(HttpStatus.INTERNAL_SERVER_ERROR, Map.of("error", "处理请求失败"));
+            log.error("OTA响应(异常) - DeviceId: {}, Status: {}, Response: {}",
+                    deviceIdHeader, response.getStatusCode().value(),
+                    new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8), e);
+            return response;
         }
     }
 
@@ -145,14 +168,23 @@ public class DeviceController extends BaseController {
     @Operation(summary = "查询OTA激活状态", description = "返回OTA激活状态")
     public ResponseEntity<String> otaActivate(
         @Parameter(name = "Device-Id", description = "设备唯一标识", in = ParameterIn.HEADER)
-        @RequestHeader(value = "Device-Id", required = false) String deviceId) {
+        @RequestHeader(value = "Device-Id", required = false) String deviceId,
+        HttpServletRequest request) {
+        log.info("收到OTA激活状态轮询请求 - Device-Id: {}, Client-Ip: {}",
+                deviceId, RequestContextUtils.getClientIp(request));
         try {
-            return deviceAppService.checkOtaActivation(deviceId)
+            ResponseEntity<String> response = deviceAppService.checkOtaActivation(deviceId)
                     ? ResponseEntity.ok("success")
                     : ResponseEntity.status(202).build();
+            log.info("OTA激活状态轮询响应 - Device-Id: {}, Status: {}, Body: {}",
+                    deviceId, response.getStatusCode().value(), response.getBody());
+            return response;
         } catch (RuntimeException e) {
             log.error("OTA激活失败", e);
-            return ResponseEntity.status(202).build();
+            ResponseEntity<String> response = ResponseEntity.status(202).build();
+            log.error("OTA激活状态轮询响应(异常) - Device-Id: {}, Status: {}, Body: {}",
+                    deviceId, response.getStatusCode().value(), response.getBody());
+            return response;
         }
     }
 

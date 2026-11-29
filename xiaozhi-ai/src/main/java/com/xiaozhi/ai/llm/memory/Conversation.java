@@ -23,6 +23,8 @@ public class Conversation extends ConversationIdentifier {
     @Getter
     private final String roleDesc;
     @Getter
+    private final String globalPrompt;
+    @Getter
     private final Integer userId;
     private final String sessionId;
 
@@ -35,13 +37,14 @@ public class Conversation extends ConversationIdentifier {
      * @param roleDesc  角色描述（静态，构造时确定）
      * @param userId    用户ID（消息持久化需要）
      */
-    public Conversation(String ownerId, Integer roleId, String sessionId, String roleDesc, Integer userId) {
+    public Conversation(String ownerId, Integer roleId, String sessionId, String roleDesc, String globalPrompt, Integer userId) {
         super(ownerId, roleId, sessionId);
         Assert.notNull(ownerId, "ownerId must not be null");
         Assert.notNull(roleId, "roleId must not be null");
         Assert.notNull(sessionId, "sessionId must not be null");
         this.sessionId = sessionId;
         this.roleDesc = roleDesc;
+        this.globalPrompt = globalPrompt;
         this.userId = userId;
     }
 
@@ -51,6 +54,11 @@ public class Conversation extends ConversationIdentifier {
 
     public Optional<SystemMessage> roleSystemMessage(ConversationContext context) {
         StringBuilder msgBuilder = new StringBuilder();
+        boolean hasGlobalPrompt = StringUtils.hasText(globalPrompt);
+        if (hasGlobalPrompt) {
+            // 全局提示词（安全约束 + 不可泄露）放在角色描述之前
+            msgBuilder.append(globalPrompt).append(System.lineSeparator()).append(System.lineSeparator());
+        }
         if(StringUtils.hasText(roleDesc)) {
             msgBuilder.append( "角色描述：" ).append(roleDesc).append(System.lineSeparator());
         }
@@ -71,7 +79,7 @@ public class Conversation extends ConversationIdentifier {
             .append(System.lineSeparator())
             .append("请据此调整回应方式和语气，但无需在回复中提及或解释这些标签。任一标签可能缺省。")
             .append(System.lineSeparator());
-        if(StringUtils.hasText(roleDesc)) {
+        if (hasGlobalPrompt || StringUtils.hasText(roleDesc)) {
             var roleMessage = new SystemMessage(msgBuilder.toString());
             return Optional.of(roleMessage);
         }else{
