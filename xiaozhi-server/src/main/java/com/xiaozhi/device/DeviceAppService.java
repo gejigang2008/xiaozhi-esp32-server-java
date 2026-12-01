@@ -264,7 +264,10 @@ public class DeviceAppService {
             }
             Map<String, Object> roleData = new HashMap<>();
             roleData.put("role_id", boundDevice.getRoleId());
-            roleData.put("wake_word", role != null && StringUtils.hasText(role.getWakeWord()) ? role.getWakeWord() : "你好小智");
+            String wakeWordValue = role != null && StringUtils.hasText(role.getWakeWord()) ? role.getWakeWord() : "你好小智";
+        roleData.put("wake_word", wakeWordValue);
+        // MultiNet 自定义唤醒词的命令必须是拼音
+        roleData.put("wake_word_pinyin", com.xiaozhi.utils.PinyinUtils.toPinyin(wakeWordValue));
             roleData.put("wake_word_type", role != null && StringUtils.hasText(role.getWakeWordType()) ? role.getWakeWordType() : "preset");
             roleData.put("wake_word_version", role != null && role.getWakeWordVersion() != null ? role.getWakeWordVersion() : 1);
             roleData.put("idle_hint_enabled", role == null || role.getIdleHintEnabled() == null || role.getIdleHintEnabled());
