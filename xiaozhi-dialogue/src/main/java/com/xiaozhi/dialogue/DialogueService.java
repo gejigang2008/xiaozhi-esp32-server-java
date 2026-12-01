@@ -7,6 +7,7 @@ import com.xiaozhi.common.model.bo.DeviceBO;
 import com.xiaozhi.common.model.bo.MessageBO;
 import com.xiaozhi.dialogue.audio.VadService;
 import com.xiaozhi.dialogue.llm.factory.PersonaFactory;
+import com.xiaozhi.role.service.RoleService;
 import com.xiaozhi.ai.llm.memory.MessageTimeMetadata;
 import com.xiaozhi.ai.llm.service.IntentService;
 import com.xiaozhi.ai.stt.SttResult;
@@ -51,6 +52,9 @@ public class DialogueService{
 
     @Resource
     private PersonaFactory personaFactory;
+
+    @Resource
+    private RoleService roleService;
 
     @Resource
     private MessageSender messageService;
@@ -238,8 +242,9 @@ public class DialogueService{
             UserMessage userMessage = buildUserMessage(text, sttResult);
 
             // 意图检测
-            if (intentService.detect(text) == IntentService.Intent.EXIT) {
-                sendGoodbyeMessage(session);
+            IntentService.Intent intent = intentService.detect(text);
+            if (intent != IntentService.Intent.NONE) {
+                handleExitIntent(session, intent);
                 return;
             }
 
@@ -263,6 +268,47 @@ public class DialogueService{
      * @param text     用户裸文本
      * @param sttResult STT 结果，可能含情绪信息
      */
+    /**
+     * 结束对话意图：standby 播提示后回待机；shutdown 播告别后深睡。
+     * 夜间（21:00-07:00）说晚安/睡觉才关机，白天降级为待机。
+     */
+    private void handleExitIntent(ChatSession session, IntentService.Intent intent) {
+        boolean shutdown = intent == IntentService.Intent.SHUTDOWN_EXPLICIT;
+        if (intent == IntentService.Intent.SHUTDOWN_SLEEP) {
+            java.time.LocalTime now = java.time.LocalTime.now();
+            shutdown = now.isAfter(java.time.LocalTime.of(21, 0)) || now.isBefore(java.time.LocalTime.of(7, 0));
+        }
+        String mode = shutdown ? "shutdown" : "standby";
+        try {
+            messageService.sendTextMessage(session,
+                    "{\"type\":\"idle\",\"action\":\"" + mode + "\"}");
+        } catch (Exception e) {
+            log.warn("下发结束对话控制消息失败", e);
+        }
+
+        com.xiaozhi.common.model.bo.RoleBO role = null;
+        try {
+            if (session.getDevice() != null && session.getDevice().getRoleId() != null) {
+                role = roleService.getBO(session.getDevice().getRoleId());
+            }
+        } catch (Exception e) {
+            log.warn("读取角色失败", e);
+        }
+        String text;
+        if (shutdown) {
+            text = role != null && StringUtils.hasText(role.getSleepGoodbyeText())
+                    ? role.getSleepGoodbyeText() : "主人再见哟";
+        } else {
+            text = role != null && StringUtils.hasText(role.getIdleHintText())
+                    ? role.getIdleHintText() : "主人你先忙，我休息一下";
+        }
+
+        Player player = session.getPlayer();
+        var synthesizer = personaFactory.initSynthesizer(session, player, role);
+        synthesizer.synthesize(text);
+        log.info("结束对话意图处理: intent={}, mode={}, text={}", intent, mode, text);
+    }
+
     private static UserMessage buildUserMessage(String text, SttResult sttResult) {
         MessageMetadataBO metadataBO = MessageMetadataBO.builder()
                 .emotion(sttResult.hasEmotion() ? sttResult.emotion() : null)

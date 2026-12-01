@@ -62,6 +62,13 @@ public class Conversation extends ConversationIdentifier {
         if(StringUtils.hasText(roleDesc)) {
             msgBuilder.append( "角色描述：" ).append(roleDesc).append(System.lineSeparator());
         }
+        // 结束对话意图：交给 end_conversation 工具判断（standby/shutdown）
+        msgBuilder.append("结束对话规则：孩子表达想休息、待机、离开、不聊了、先这样、再见、拜拜、bye bye 时，"
+                + "调用 end_conversation(mode=\"standby\", reason=\"tired\")；"
+                + "明确说“关机”“关掉”时调用 end_conversation(mode=\"shutdown\", reason=\"explicit\")；"
+                + "说“晚安”“goodnight”“睡觉”“我睡了”时调用 end_conversation(mode=\"shutdown\", reason=\"sleepy\")。"
+                + "判断到这些意图时不要先说话，直接调用工具；工具返回的句子会播放给孩子，不要再说其它内容。")
+                .append(System.lineSeparator());
         String location = context != null ? context.location() : null;
         if (StringUtils.hasText(location)) {
             msgBuilder.append("当前位置：").append(location)

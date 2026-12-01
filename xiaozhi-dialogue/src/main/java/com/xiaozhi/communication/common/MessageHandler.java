@@ -483,7 +483,7 @@ public class MessageHandler {
         if (role == null) {
             return;
         }
-        String text = "sleep".equals(message.getAction())
+        String text = ("sleep".equals(message.getAction()) || "shutdown".equals(message.getAction()))
                 ? role.getSleepGoodbyeText()
                 : role.getIdleHintText();
         if (!StringUtils.hasText(text)) {

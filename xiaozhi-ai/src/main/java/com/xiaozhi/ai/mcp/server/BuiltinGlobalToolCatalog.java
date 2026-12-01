@@ -29,6 +29,7 @@ public final class BuiltinGlobalToolCatalog {
             tool("change_role", "切换角色", "切换到指定角色，参数为角色名"),
             tool("new_chat", "开启新对话", "开启一个新的对话"),
             tool("exit_session", "退出会话", "退出当前语音会话"),
+            tool("end_conversation", "结束对话/待机/关机", "按孩子意图结束对话回待机，或关机深睡"),
             tool("play_huiben", "播放绘本", "播放绘本，参数为绘本编号"),
             tool("update_eink", "更新墨水屏", "更新墨水屏显示内容")
     );
