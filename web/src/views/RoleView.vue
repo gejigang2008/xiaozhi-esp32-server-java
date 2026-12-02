@@ -94,6 +94,16 @@ const formData = reactive<RoleFormData>({
 })
 
 // 编辑状态
+// 空闲时长以分钟编辑，提交时换算成秒
+const idleHintMinutes = computed({
+  get: () => Math.max(1, Math.round((formData.idleHintSeconds || 180) / 60)),
+  set: (v: number) => { formData.idleHintSeconds = Math.max(1, Math.round(v || 1)) * 60 }
+})
+const idleSleepMinutes = computed({
+  get: () => Math.max(5, Math.round((formData.idleSleepSeconds || 600) / 60)),
+  set: (v: number) => { formData.idleSleepSeconds = Math.max(5, Math.round(v || 5)) * 60 }
+})
+
 const editingRoleId = ref<number>()
 // 暂存自定义唤醒词：切换「预置词/自定义词」时用于恢复，避免丢失
 const savedCustomWakeWord = ref('')
@@ -339,6 +349,16 @@ const handleSubmit = async () => {
       }
       formData.wakeWord = wakeWord
     }
+
+    // 时长校验（分钟）：提示至少 1 分钟，自动休眠至少 5 分钟且必须大于提示
+    const hintMin = Math.max(1, Math.round((formData.idleHintSeconds || 180) / 60))
+    const sleepMin = Math.max(5, Math.round((formData.idleSleepSeconds || 600) / 60))
+    if (formData.idleHintEnabled && formData.idleSleepEnabled && sleepMin <= hintMin) {
+      message.error('自动休眠时间必须大于空闲提示时间')
+      return
+    }
+    formData.idleHintSeconds = hintMin * 60
+    formData.idleSleepSeconds = sleepMin * 60
 
     await formRef.value?.validate()
     submitLoading.value = true
@@ -1527,11 +1547,12 @@ if (!editingRoleId.value) {
               <a-col :xl="8" :lg="12" :xs="24">
                 <a-form-item :label="t('role.idleHintSeconds')">
                   <a-input-number
-                    v-model:value="formData.idleHintSeconds"
-                    :min="60"
-                    :max="3600"
-                    :step="10"
+                    v-model:value="idleHintMinutes"
+                    :min="1"
+                    :max="60"
+                    :step="1"
                     :disabled="!formData.idleHintEnabled"
+                    addon-after="分钟"
                     style="width: 100%"
                   />
                 </a-form-item>
@@ -1556,11 +1577,12 @@ if (!editingRoleId.value) {
               <a-col :xl="8" :lg="12" :xs="24">
                 <a-form-item :label="t('role.idleSleepSeconds')">
                   <a-input-number
-                    v-model:value="formData.idleSleepSeconds"
-                    :min="120"
-                    :max="7200"
-                    :step="10"
+                    v-model:value="idleSleepMinutes"
+                    :min="5"
+                    :max="180"
+                    :step="1"
                     :disabled="!formData.idleSleepEnabled"
+                    addon-after="分钟"
                     style="width: 100%"
                   />
                 </a-form-item>

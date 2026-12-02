@@ -113,6 +113,12 @@ public class RoleAppService {
 
         Integer hint = req.getIdleHintSeconds() != null ? req.getIdleHintSeconds() : current.getIdleHintSeconds();
         Integer sleep = req.getIdleSleepSeconds() != null ? req.getIdleSleepSeconds() : current.getIdleSleepSeconds();
+        if (hint != null && hint < 60) {
+            throw new IllegalArgumentException("空闲提示时间不能小于 1 分钟");
+        }
+        if (sleep != null && sleep < 300) {
+            throw new IllegalArgumentException("自动休眠时间不能小于 5 分钟");
+        }
         if (hint != null && sleep != null && hint >= sleep) {
             throw new IllegalArgumentException("空闲提示时间必须小于休眠时间");
         }
