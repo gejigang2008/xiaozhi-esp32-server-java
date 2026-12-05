@@ -61,6 +61,8 @@ public class WebSocketSession extends ChatSession {
      */
     @Override
     public void sendTextMessage(String message) {
+        log.info("发送文本消息给设备 - SessionId: {}, DeviceId: {}, Message: {}",
+                getSessionId(), getDevice() != null ? getDevice().getDeviceId() : null, message);
         try {
             session.sendMessage(new TextMessage(message));
         } catch (SessionLimitExceededException e) {

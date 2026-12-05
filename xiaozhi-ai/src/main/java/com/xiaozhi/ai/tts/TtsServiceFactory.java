@@ -5,6 +5,7 @@ import com.xiaozhi.ai.tts.providers.AliyunTtsService;
 import com.xiaozhi.ai.tts.providers.EdgeTtsService;
 import com.xiaozhi.ai.tts.providers.MiniMaxTtsService;
 import com.xiaozhi.ai.tts.providers.SherpaOnnxTtsService;
+import com.xiaozhi.ai.tts.providers.DeepSeekTtsService;
 import com.xiaozhi.ai.tts.providers.TencentTtsService;
 import com.xiaozhi.ai.tts.providers.VolcengineTtsService;
 import com.xiaozhi.ai.tts.providers.XfyunTtsService;
@@ -103,6 +104,7 @@ public class TtsServiceFactory {
             case "xfyun" -> new XfyunTtsService(config, voiceName, pitch, speed, outputPath);
             case "minimax" -> new MiniMaxTtsService(config, voiceName, pitch, speed, outputPath);
             case "tencent" -> new TencentTtsService(config, voiceName, pitch, speed, outputPath);
+            case "deepseek" -> new DeepSeekTtsService(config, voiceName, pitch, speed, outputPath);
             case "sherpa-onnx" -> new SherpaOnnxTtsService(
                     config, voiceName, pitch, speed, outputPath, runtimePathConfig.resolveTtsModelsDir().toString());
             default -> new EdgeTtsService(voiceName, pitch, speed, outputPath);

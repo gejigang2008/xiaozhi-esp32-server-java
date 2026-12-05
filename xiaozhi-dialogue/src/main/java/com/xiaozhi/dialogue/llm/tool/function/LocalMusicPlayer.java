@@ -15,14 +15,17 @@ import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-// @Component
+@Component
 public class LocalMusicPlayer implements ToolsGlobalRegistry.GlobalFunction {
     public static final String TOOL_NAME = "play_music";
     private static final String MUSIC_SUFFIX = ".mp3";
@@ -78,6 +81,51 @@ public class LocalMusicPlayer implements ToolsGlobalRegistry.GlobalFunction {
             return null;
         }
         return musicFile;
+    }
+
+    /**
+     * 清洗模型给出的歌名：去掉书名号/引号/空白和 .mp3 后缀。
+     */
+    private static String normalizeSongName(String name) {
+        String s = name.trim();
+        s = s.replaceAll("[《》\"'“”‘’\\s]", "");
+        s = s.replaceAll("(?i)\\.mp3$", "");
+        return s;
+    }
+
+    /**
+     * 解析歌曲文件：先精确匹配，再模糊匹配（文件名含请求词，或请求词含文件名）。
+     * 语音识别/模型给出的歌名往往与文件名有出入（如“小星星” vs “小星星英文”），模糊匹配可以兜住。
+     */
+    private Path resolveSongFile(String requested) {
+        Path dir = Path.of(runtimePathConfig.getMusicDir());
+        if (!Files.isDirectory(dir)) {
+            return null;
+        }
+        Path exact = dir.resolve(requested + ".mp3");
+        if (Files.isRegularFile(exact)) {
+            return exact;
+        }
+        try (Stream<Path> stream = Files.list(dir)) {
+            List<Path> candidates = stream
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().toLowerCase().endsWith(".mp3"))
+                    .filter(p -> {
+                        String base = p.getFileName().toString();
+                        base = base.substring(0, base.length() - 4);
+                        return base.contains(requested) || requested.contains(base);
+                    })
+                    .sorted(Comparator.comparingInt(p -> p.getFileName().toString().length()))
+                    .toList();
+            if (!candidates.isEmpty()) {
+                Path best = candidates.get(0);
+                log.info("歌曲名模糊匹配: 请求={} -> 命中={}", requested, best.getFileName());
+                return best;
+            }
+        } catch (Exception e) {
+            log.warn("扫描歌曲目录失败: {}", dir, e);
+        }
+        return null;
     }
 
     @Override

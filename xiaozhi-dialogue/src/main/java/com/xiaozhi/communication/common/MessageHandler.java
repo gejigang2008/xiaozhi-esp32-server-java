@@ -441,6 +441,43 @@ public class MessageHandler {
         }
     }
 
+    /**
+     * 处理设备空闲事件：只用角色音色合成提示音，不进入对话、不写记忆。
+     * action=hint 待机提示；action=sleep 休眠告别。
+     */
+    private void handleIdleMessage(ChatSession chatSession, IdleMessage message) {
+        if (chatSession == null || message == null || !StringUtils.hasText(message.getAction())) {
+            return;
+        }
+        DeviceBO device = chatSession.getDevice();
+        if (device == null || device.getRoleId() == null) {
+            return;
+        }
+        RoleBO role = roleService.getBO(device.getRoleId());
+        if (role == null) {
+            return;
+        }
+        String text = ("sleep".equals(message.getAction()) || "shutdown".equals(message.getAction()))
+                ? role.getSleepGoodbyeText()
+                : role.getIdleHintText();
+        if (!StringUtils.hasText(text)) {
+            return;
+        }
+        Player player = chatSession.getPlayer();
+        if (player == null) {
+            return;
+        }
+        Thread.startVirtualThread(() -> {
+            try {
+                var synthesizer = personaFactory.initSynthesizer(chatSession, player, role);
+                synthesizer.synthesize(text);
+                log.info("空闲提示已下发 - action: {}, text: {}", message.getAction(), text);
+            } catch (Exception e) {
+                log.error("空闲提示下发失败 - action: {}", message.getAction(), e);
+            }
+        });
+    }
+
     public void handleMessage(Message msg, String sessionId) {
         ChatSession chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null) {
@@ -457,6 +494,7 @@ public class MessageHandler {
             case AbortMessage m -> handleAbortMessage(chatSession, m);
             case GoodbyeMessage m -> handleGoodbyeMessage(chatSession, m);
             case DeviceMcpMessage m -> handleDeviceMcpMessage(chatSession, m);
+            case IdleMessage m -> handleIdleMessage(chatSession, m);
             default -> {
             }
         }

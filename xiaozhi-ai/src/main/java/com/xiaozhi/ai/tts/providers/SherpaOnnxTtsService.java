@@ -286,10 +286,35 @@ public class SherpaOnnxTtsService implements TtsService {
     }
 
     /**
+     * Windows 下 System32 里可能残留旧版 onnxruntime.dll(1.17.1)，
+     * 会优先于 lib/ 下的 1.23.2 被 sherpa-onnx-jni.dll 的依赖解析命中，导致 JVM 崩溃。
+     * 这里先按绝对路径预加载正确的 onnxruntime.dll，依赖解析时会复用已加载的模块。
+     */
+    private static void preloadOnnxRuntime() {
+        String libDir = System.getProperty("onnxruntime.native.path");
+        if (libDir == null || libDir.isBlank()) {
+            libDir = System.getProperty("java.library.path");
+        }
+        if (libDir == null || libDir.isBlank()) {
+            return;
+        }
+        File dll = new File(libDir.trim(), "onnxruntime.dll");
+        if (dll.isFile()) {
+            try {
+                System.load(dll.getAbsolutePath());
+                log.info("已预加载 onnxruntime.dll: {}", dll.getAbsolutePath());
+            } catch (Throwable t) {
+                log.warn("预加载 onnxruntime.dll 失败: {}", dll.getAbsolutePath(), t);
+            }
+        }
+    }
+
+    /**
      * 根据模型类型创建 OfflineTts 实例
      */
     private OfflineTts createTts() {
-        log.info("初始化 sherpa-onnx TTS 模型 - 类型: {}, 路径: {}, 线程数: {}", modelType, modelPath, synthNumThreads);
+        preloadOnnxRuntime();
+        log.info("初始化 sherpa-onnx TTS 模型 - 类型: {}, 路径: {}", modelType, modelPath);
 
         OfflineTtsModelConfig.Builder modelConfigBuilder = OfflineTtsModelConfig.builder()
                 .setNumThreads(synthNumThreads)

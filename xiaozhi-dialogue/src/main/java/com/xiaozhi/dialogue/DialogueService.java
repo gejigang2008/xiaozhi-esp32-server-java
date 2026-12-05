@@ -69,6 +69,7 @@ public class DialogueService {
     private FaultNotifier faultNotifier;
     @Resource
     private PersonaFactory personaFactory;
+
     @Resource
     private MessageSender messageService;
     @Resource
@@ -455,10 +456,6 @@ public class DialogueService {
         try {
             String text = sttResult.text();
             UserMessage userMessage = buildUserMessage(text, sttResult);
-            if (intentService.detect(text) == IntentService.Intent.EXIT) {
-                sendGoodbyeMessage(session);
-                return;
-            }
             try {
                 if (epoch != null) {
                     persona.chat(userMessage, true, epoch, speech);

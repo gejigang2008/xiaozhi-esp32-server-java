@@ -97,6 +97,15 @@ public class DialogueTurnConverter {
                         log.warn("序列化工具调用详情失败", e);
                     }
                 }
+                // 记录本轮请求快照、token 用量与首字耗时
+                if (turn.getTimeToFirstToken() != null) {
+                    messageBO.setLatencyMs((int) turn.getTimeToFirstToken().toMillis());
+                }
+                var usage = turn.getUsage();
+                if (usage != null) {
+                    messageBO.setPromptTokens(usage.getPromptTokens());
+                    messageBO.setCompletionTokens(usage.getCompletionTokens());
+                }
                 break;
             default:
                 break;

@@ -31,4 +31,10 @@ public class MessageDO extends BaseDO {
     private String sessionId;
     private String source;
     private Integer roleId;
+    private String modelName;
+    private Integer promptTokens;
+    private Integer completionTokens;
+    private java.math.BigDecimal cost;
+    private Integer latencyMs;
+    private String requestJson;
 }

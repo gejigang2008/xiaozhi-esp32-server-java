@@ -22,6 +22,11 @@ public class SentenceHelper {
     /** 最小句子长度（字符数） */
     private static final int MIN_SENTENCE_LENGTH = 8;
     private static final int CONTEXT_BUFFER_MAX = 20;
+    /** 逗号等停顿标点的切分门槛：太短就切会把一句话切碎，TTS 每段重新起调 */
+    private static final int PAUSE_SPLIT_MIN_LENGTH = 24;
+    /** 括号/星号内的动作、旁白（如“（歪着头）”“*摇尾巴*”），TTS 不能朗读 */
+    private static final Pattern STAGE_DIRECTION_PATTERN = Pattern.compile(
+            "[（(【\\[][^）)】\\]]{0,80}[）)】\\]]|\\*[^*]{1,40}\\*");
 
     private final StringBuilder currentSentence = new StringBuilder();
     private final StringBuilder contextBuffer = new StringBuilder();
@@ -67,7 +72,7 @@ public class SentenceHelper {
             }
 
             boolean shouldSend = isEndMark || isNewline;
-            if (!shouldSend && currentSentence.length() >= MIN_SENTENCE_LENGTH) {
+            if (!shouldSend && currentSentence.length() >= PAUSE_SPLIT_MIN_LENGTH) {
                 shouldSend = isPauseMark || isSpecialMark || SpeechText.isEmoji(codePoint)
                         || SpeechText.containsKaomoji(currentSentence.toString());
             }
@@ -153,7 +158,7 @@ public class SentenceHelper {
         if (currentSentence.isEmpty()) {
             return;
         }
-        String raw = currentSentence.toString().trim();
+        String raw = STAGE_DIRECTION_PATTERN.matcher(currentSentence.toString().trim()).replaceAll("").trim();
         if (raw.isEmpty()) {
             currentSentence.setLength(0);
             return;

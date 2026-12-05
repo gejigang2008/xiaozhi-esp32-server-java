@@ -23,6 +23,12 @@ public class MessageProjection {
     private String source;
     private Integer roleId;
     private String roleName;
+    private String modelName;
+    private Integer promptTokens;
+    private Integer completionTokens;
+    private java.math.BigDecimal cost;
+    private Integer latencyMs;
+    private String requestJson;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 }

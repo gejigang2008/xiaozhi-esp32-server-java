@@ -83,4 +83,7 @@ public interface MessageService {
     long countStoredPathsWithPrefix(String prefix);
 
     void truncateAssistant(String deviceId, Integer roleId, LocalDateTime createTime, String spokenText);
+
+    /** 删除早于指定天数之前的消息记录（记录保留策略） */
+    int deleteOlderThan(int days);
 }

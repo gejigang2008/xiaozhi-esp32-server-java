@@ -55,6 +55,7 @@ public class DialogueTurn {
     /** 本轮是否被用户打断 */
     boolean interrupted;
 
+
     @Builder
     public DialogueTurn(
             UserMessage userMessage,

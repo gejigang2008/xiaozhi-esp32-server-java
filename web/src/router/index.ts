@@ -119,6 +119,17 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'config/global-prompt',
+        name: 'config-global-prompt',
+        component: () => import('../views/config/GlobalPromptView.vue'),
+        meta: {
+          title: '全局系统提示词',
+          parent: 'router.parent.configManagement',
+          requiresAuth: true,
+          permission: 'system:config:global-prompt',
+        },
+      },
+      {
         path: 'config/agent',
         name: 'config-agent',
         component: () => import('../views/config/AgentView.vue'),

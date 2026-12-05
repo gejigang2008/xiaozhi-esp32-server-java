@@ -172,6 +172,7 @@ public class SttServiceFactory {
     public SttService createApiService(@Nonnull ConfigBO config) {
         return switch (config.getProvider()) {
             case "tencent" -> new TencentSttService(config);
+            case "deepseek" -> new com.xiaozhi.ai.stt.providers.DeepSeekSttService(config);
             case "aliyun" -> new AliyunSttService(config);
             case "aliyun-nls" -> new AliyunNlsSttService(config, tokenClient);
             case "funasr" -> new FunASRSttService(config);

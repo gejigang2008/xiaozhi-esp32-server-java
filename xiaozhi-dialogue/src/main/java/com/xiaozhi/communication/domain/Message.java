@@ -17,6 +17,7 @@ import jakarta.validation.constraints.NotNull;
         @JsonSubTypes.Type(value = HelloMessage.class, name = "hello"),
         @JsonSubTypes.Type(value = DeviceMcpMessage.class, name = "mcp"),
         @JsonSubTypes.Type(value = ListenMessage.class, name = "listen"),
+        @JsonSubTypes.Type(value = IdleMessage.class, name = "idle"),
         @JsonSubTypes.Type(value = IotMessage.class, name = "iot"),
         @JsonSubTypes.Type(value = AbortMessage.class, name = "abort"),
         @JsonSubTypes.Type(value = GoodbyeMessage.class, name = "goodbye"),
@@ -24,8 +25,8 @@ import jakarta.validation.constraints.NotNull;
         @JsonSubTypes.Type(value = UnknownMessage.class, name = "unknown")
 })
 public sealed abstract class Message
-        permits AbortMessage, GoodbyeMessage, HelloMessage, IotMessage, ListenMessage, DeviceMcpMessage,
-                PingMessage, UnknownMessage {
+        permits AbortMessage, GoodbyeMessage, HelloMessage, IotMessage, ListenMessage, DeviceMcpMessage, IdleMessage,
+        UnknownMessage, PingMessage {
 
     public Message() {
         this.type = "unknown";

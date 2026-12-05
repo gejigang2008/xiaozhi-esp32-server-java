@@ -2,6 +2,7 @@ package com.xiaozhi.communication.domain;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.xiaozhi.utils.AudioUtils;
 
 import java.util.ArrayList;
 import java.util.List;

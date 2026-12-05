@@ -38,8 +38,19 @@ export interface Role {
   ttsProvider?: string
   isDefault?: string | number // 服务器返回字符串 '1' 或 '0'，前端可能转为数字
   totalDevice?: number
-  ttsPitch?: number
-  ttsSpeed?: number
+  ttsPitch?: number // 语音音调(0.5-2.0)
+  ttsSpeed?: number // 语音语速(0.5-2.0)
+  memoryType?: MemoryType // 记忆类型
+  // 设备行为：唤醒词 / 空闲提示与休眠
+  wakeWord?: string
+  wakeWordType?: 'preset' | 'custom'
+  wakeWordVersion?: number
+  idleHintEnabled?: boolean
+  idleHintSeconds?: number
+  idleHintText?: string
+  idleSleepEnabled?: boolean
+  idleSleepSeconds?: number
+  sleepGoodbyeText?: string
 }
 
 export interface RoleQueryParams extends PageQueryParams {
@@ -106,6 +117,17 @@ export interface RoleFormData {
   gender?: VoiceGender
   ttsPitch?: number
   ttsSpeed?: number
+  // 记忆类型
+  memoryType?: MemoryType
+  // 设备行为：唤醒词 / 空闲提示与休眠
+  wakeWord?: string
+  wakeWordType?: 'preset' | 'custom'
+  idleHintEnabled?: boolean
+  idleHintSeconds?: number
+  idleHintText?: string
+  idleSleepEnabled?: boolean
+  idleSleepSeconds?: number
+  sleepGoodbyeText?: string
 }
 
 // 测试语音参数

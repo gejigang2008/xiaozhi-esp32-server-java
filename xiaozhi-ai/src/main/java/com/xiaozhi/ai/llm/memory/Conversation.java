@@ -31,6 +31,13 @@ public class Conversation extends ConversationIdentifier {
             .resource(new ClassPathResource("/prompts/role_system_prompt.md", Conversation.class))
             .build();
 
+    /** 结束对话规则：交给 end_conversation 工具判定 standby/shutdown */
+    private static final String END_CONVERSATION_RULES = "结束对话规则：孩子表达想休息、待机、离开、不聊了、先这样、再见、拜拜、bye bye 时，"
+            + "调用 end_conversation(mode=\"standby\", reason=\"tired\")；"
+            + "明确说“关机”“关掉”时调用 end_conversation(mode=\"shutdown\", reason=\"explicit\")；"
+            + "说“晚安”“goodnight”“睡觉”“我睡了”时调用 end_conversation(mode=\"shutdown\", reason=\"sleepy\")。"
+            + "判断到这些意图时不要先说话，直接调用工具；工具返回的句子会播放给孩子，不要再说其它内容。";
+
     /** 最后一条历史距今超过这个时长，视为上一段对话已经结束，建对话时先压缩一批 */
     private static final Duration STALE_HISTORY = Duration.ofHours(1);
     // 压缩连续失败的退避：每次失败后按 2^n 递增等待时间，避免每轮对话都重试打爆大模型
@@ -46,6 +53,8 @@ public class Conversation extends ConversationIdentifier {
 
     @Getter
     private final String roleDesc;
+    @Getter
+    private final String globalPrompt;
     @Getter
     private final Integer userId;
     private final String sessionId;
@@ -98,7 +107,7 @@ public class Conversation extends ConversationIdentifier {
      * @param keepMessages   压缩时保留最近的多少条不动
      */
     @Builder
-    public Conversation(String ownerId, Integer roleId, String sessionId, String roleDesc, Integer userId,
+    public Conversation(String ownerId, Integer roleId, String sessionId, String roleDesc, String globalPrompt, Integer userId,
                         List<Message> history, String summary, Summarizer summarizer,
                         int maxMessages, int tokenBudget, int promptOverhead, int keepMessages) {
         super(ownerId, roleId, sessionId);
@@ -113,6 +122,7 @@ public class Conversation extends ConversationIdentifier {
         }
         this.sessionId = sessionId;
         this.roleDesc = roleDesc;
+        this.globalPrompt = globalPrompt;
         this.userId = userId;
         this.summarizer = summarizer;
         this.maxMessages = maxMessages;
@@ -170,7 +180,13 @@ public class Conversation extends ConversationIdentifier {
         String text = ROLE_SYSTEM_PROMPT_TEMPLATE.render(Map.of(
                 "role_section", roleSection,
                 "location_line", locationLine));
-        return new SystemMessage(text.strip());
+        StringBuilder full = new StringBuilder();
+        if (StringUtils.hasText(globalPrompt)) {
+            full.append(globalPrompt).append(System.lineSeparator()).append(System.lineSeparator());
+        }
+        full.append(text.strip());
+        full.append(System.lineSeparator()).append(END_CONVERSATION_RULES);
+        return new SystemMessage(full.toString().strip());
     }
 
     /**

@@ -31,6 +31,16 @@
             FROM sys_device d
             WHERE d.roleId = r.roleId
         ) AS totalDevice,
+        r.memoryType,
+        r.wakeWord,
+        r.wakeWordType,
+        r.wakeWordVersion,
+        r.idleHintEnabled,
+        r.idleHintSeconds,
+        r.idleHintText,
+        r.idleSleepEnabled,
+        r.idleSleepSeconds,
+        r.sleepGoodbyeText,
         r.createTime,
         r.updateTime
     </sql>

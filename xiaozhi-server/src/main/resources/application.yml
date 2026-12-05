@@ -83,3 +83,15 @@ springdoc:
 sa-token:
   jwt-secret-key: ${JWT_SECRET_KEY:xiaozhi-esp32-server-java-jwt-secret-key}
 
+# LLM 计价（记录页金额计算，单位：元/百万 token）
+llm:
+  pricing:
+    input-per-million: 2.0
+    output-per-million: 8.0
+
+# 对话记录保留天数
+message:
+  retention:
+    days: 180
+
+

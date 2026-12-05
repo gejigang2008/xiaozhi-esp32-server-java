@@ -39,6 +39,14 @@ public class MessageBO {
     private String sessionId;
     private String source;
     private Integer roleId;
+    private String modelName;
+    private Integer promptTokens;
+    private Integer completionTokens;
+    /** 金额（按配置单价计算，单位元） */
+    private java.math.BigDecimal cost;
+    private Integer latencyMs;
+    /** 完整请求 messages（JSON），仅 assistant 行有值 */
+    private String requestJson;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 }

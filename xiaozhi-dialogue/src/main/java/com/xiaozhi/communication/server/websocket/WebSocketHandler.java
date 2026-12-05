@@ -110,6 +110,7 @@ public class WebSocketHandler extends AbstractWebSocketHandler {
         String sessionId = session.getId();
         ChatSession chatSession = sessionManager.getSession(sessionId);
         if (chatSession == null || chatSession.getDevice() == null) {
+            log.warn("收到设备二进制消息但会话或设备不存在 - SessionId: {}", sessionId);
             return;
         }
         ByteBuffer buffer = message.getPayload();

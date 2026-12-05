@@ -9,6 +9,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.template.st.StTemplateRenderer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,9 @@ public class DefaultConversationFactory implements ConversationFactory {
         this.chatModelFactory = chatModelFactory;
     }
 
+    @Autowired
+    private com.xiaozhi.globalprompt.service.GlobalPromptService globalPromptService;
+
     @Override
     public Conversation initConversation(String ownerId, Integer userId, RoleBO role, String sessionId) {
         return create(ownerId, userId, role, sessionId, false);
@@ -75,6 +79,7 @@ public class DefaultConversationFactory implements ConversationFactory {
                 .ownerId(ownerId)
                 .roleId(roleId)
                 .roleDesc(role.getRoleDesc())
+                .globalPrompt(globalPromptService != null ? globalPromptService.getContent() : null)
                 .userId(userId)
                 .sessionId(sessionId)
                 .history(history)
