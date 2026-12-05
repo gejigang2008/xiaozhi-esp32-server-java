@@ -150,6 +150,30 @@ const columns = computed<TableColumnsType>(() => {
       align: 'center' as const,
     },
     {
+      title: t('memory.promptTokens'),
+      dataIndex: 'promptTokens',
+      width: 110,
+      align: 'center' as const,
+    },
+    {
+      title: t('memory.completionTokens'),
+      dataIndex: 'completionTokens',
+      width: 110,
+      align: 'center' as const,
+    },
+    {
+      title: t('memory.cost'),
+      dataIndex: 'cost',
+      width: 120,
+      align: 'center' as const,
+    },
+    {
+      title: t('memory.latency'),
+      dataIndex: 'latencyMs',
+      width: 110,
+      align: 'center' as const,
+    },
+    {
       title: t('table.action'),
       dataIndex: 'operation',
       width: 160,
