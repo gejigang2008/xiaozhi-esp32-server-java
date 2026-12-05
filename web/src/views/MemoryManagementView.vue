@@ -48,76 +48,6 @@ type MemoryRecord = SummaryMemory | ChatMemory
 /** 聊天记录行走消息接口，比 ChatMemory 多一个工具调用字段 */
 type ChatMemoryRow = ChatMemory & { toolCalls?: string }
 
-// 一问一答合并成一行：接口按时间倒序返回，先转正序配对，再翻回倒序
-const pairedRows = computed(() => {
-  const rows = [...(((data.value as unknown) as any[]) || [])].reverse()
-  const merged: any[] = []
-  let pending: any = null
-  for (const r of rows) {
-    if (r.sender === 'user') {
-      if (pending) merged.push(pending)
-      pending = {
-        ...r,
-        messageId: r.messageId,
-        userMessageId: r.messageId,
-        assistantMessageId: null,
-        question: r.message || '',
-        answer: '',
-        userAudio: r.audioPath || '',
-        assistantAudio: '',
-        toolCalls: null
-      }
-    } else if (r.sender === 'assistant') {
-      const usage = {
-        promptTokens: r.promptTokens,
-        completionTokens: r.completionTokens,
-        cost: r.cost,
-        latencyMs: r.latencyMs,
-        modelName: r.modelName,
-        requestJson: r.requestJson
-      }
-      if (pending) {
-        Object.assign(pending, usage, {
-          answer: r.message || '',
-          assistantAudio: r.audioPath || '',
-          assistantMessageId: r.messageId,
-          toolCalls: r.toolCalls || null
-        })
-        merged.push(pending)
-        pending = null
-      } else {
-        merged.push({
-          ...r,
-          ...usage,
-          question: '',
-          answer: r.message || '',
-          userAudio: '',
-          assistantAudio: r.audioPath || '',
-          userMessageId: null,
-          assistantMessageId: r.messageId
-        })
-      }
-    }
-  }
-  if (pending) merged.push(pending)
-  return merged.reverse()
-})
-
-async function handleDeletePair(record: any) {
-  loading.value = true
-  try {
-    if (record.userMessageId) await deleteMessage(record.userMessageId)
-    if (record.assistantMessageId) await deleteMessage(record.assistantMessageId)
-    antMessage.success(t('common.deleteSuccess'))
-    await fetchMemoryData()
-  } catch (e) {
-    console.error('delete record failed', e)
-    antMessage.error(t('common.deleteFailed'))
-  } finally {
-    loading.value = false
-  }
-}
-
 // 使用导出 composable
 const { exporting, exportToExcel } = useExport()
 
@@ -128,20 +58,7 @@ const { executeOk: executeDeleteMessage } = useRequest()
 // 事件总线
 const stopAllAudioBus = useEventBus<void>('stop-all-audio')
 
-// 请求详情弹窗
-const detailVisible = ref(false)
-const detailJson = ref('')
-
-function showRequestDetail(record: any) {
-  try {
-    detailJson.value = JSON.stringify(JSON.parse(record.requestJson), null, 2)
-  } catch {
-    detailJson.value = record.requestJson
-  }
-  detailVisible.value = true
-}
-
-// 角色下拉（滚动加载）
+// 设备与角色下拉
 const {
   roles,
   rolesLoading,
@@ -200,72 +117,6 @@ const columns = computed<TableColumnsType>(() => {
         title: t('table.action'),
         dataIndex: 'operation',
         width: 110,
-        fixed: 'right' as const,
-        align: 'center' as const,
-      },
-    ]
-  } else {
-    // chat tab
-    return [
-      ...baseColumns,
-      {
-        title: '问题',
-        dataIndex: 'question',
-        width: 260,
-        align: 'center' as const,
-      },
-      {
-        title: '回答',
-        dataIndex: 'answer',
-        width: 300,
-        align: 'center' as const,
-      },
-      {
-        title: '用户音频',
-        dataIndex: 'userAudio',
-        width: 220,
-        align: 'center' as const,
-      },
-      {
-        title: '助手音频',
-        dataIndex: 'assistantAudio',
-        width: 220,
-        align: 'center' as const,
-      },
-      {
-        title: '输入Token',
-        dataIndex: 'promptTokens',
-        width: 100,
-        align: 'center' as const,
-      },
-      {
-        title: '输出Token',
-        dataIndex: 'completionTokens',
-        width: 100,
-        align: 'center' as const,
-      },
-      {
-        title: '金额(元)',
-        dataIndex: 'cost',
-        width: 110,
-        align: 'center' as const,
-      },
-      {
-        title: '首字耗时',
-        dataIndex: 'latencyMs',
-        width: 100,
-        align: 'center' as const,
-      },
-      {
-        title: '请求详情',
-        dataIndex: 'detail',
-        width: 90,
-        align: 'center' as const,
-      },
-      {
-        title: t('table.action'),
-        dataIndex: 'operation',
-        width: 90,
         fixed: 'right' as const,
         align: 'center' as const,
       },
@@ -636,22 +487,8 @@ onMounted(async () => {
           </a-button>
         </template>
 
-      <!-- 短期记忆表格 -->
-      <a-table
-        v-if="memoryType === 'chat'"
-        row-key="messageId"
-        :columns="columns"
-        :data-source="pairedRows"
-        :loading="loading"
-        :pagination="pagination"
-        :scroll="{ x: 800 }"
-        size="middle"
-        :expandable="{
-          rowExpandable: (record: any) => !!record.toolCalls,
-        }"
-        @change="onTableChange"
-      >
-        <template #expandedRowRender="{ record }">
+        <!-- 聊天记录：class 挂在表格上，展开行里的工具调用表共用同一份省略号截断规则 -->
+        <a-tab-pane key="chat" :tab="t('memory.messagesTab')">
           <a-table
             class="ellipsis-table"
             row-key="messageId"
@@ -759,121 +596,22 @@ onMounted(async () => {
               <TableEmptyState :error="loadError" @retry="retryLoad" />
             </template>
 
-          <!-- 消息内容列 -->
-          <template v-else-if="column.dataIndex === 'message'">
-            <a-tooltip :title="record.message" :mouse-enter-delay="0.5" placement="topLeft">
-              <span v-if="record.message" class="ellipsis-text">{{ record.message }}</span>
-              <span v-else>-</span>
-            </a-tooltip>
-          </template>
-
-          <!-- 用量与详情 -->
-          <template v-else-if="column.dataIndex === 'promptTokens'">
-            <span>{{ record.promptTokens != null ? record.promptTokens : '-' }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'completionTokens'">
-            <span>{{ record.completionTokens != null ? record.completionTokens : '-' }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'cost'">
-            <span>{{ record.cost != null ? '¥' + Number(record.cost).toFixed(4) : '-' }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'latencyMs'">
-            <span>{{ record.latencyMs != null ? record.latencyMs + 'ms' : '-' }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'detail'">
-            <a v-if="record.requestJson" @click="showRequestDetail(record)">详情</a>
-            <span v-else>-</span>
-          </template>
-
-          <!-- 合并行：问题 / 回答 -->
-          <template v-else-if="column.dataIndex === 'question'">
-            <a-tooltip :title="record.question" :mouse-enter-delay="0.5" placement="topLeft">
-              <span v-if="record.question" class="ellipsis-text">{{ record.question }}</span>
-              <span v-else>-</span>
-            </a-tooltip>
-          </template>
-          <template v-else-if="column.dataIndex === 'answer'">
-            <a-tooltip :title="record.answer" :mouse-enter-delay="0.5" placement="topLeft">
-              <span v-if="record.answer" class="ellipsis-text">{{ record.answer }}</span>
-              <span v-else>-</span>
-            </a-tooltip>
-          </template>
-
-          <!-- 合并行：用户音频 / 助手音频 -->
-          <template v-else-if="column.dataIndex === 'userAudio'">
-            <div v-if="hasValidAudio(record.userAudio)" class="audio-player-container">
-              <AudioPlayer :audio-url="record.userAudio" />
-            </div>
-            <span v-else>{{ t('message.noAudio') }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'assistantAudio'">
-            <div v-if="hasValidAudio(record.assistantAudio)" class="audio-player-container">
-              <AudioPlayer :audio-url="record.assistantAudio" />
-            </div>
-            <span v-else>{{ t('message.noAudio') }}</span>
-          </template>
-
-          <!-- 音频列 -->
-          <template v-else-if="column.dataIndex === 'audioPath'">
-            <div v-if="hasValidAudio(record.audioPath)" class="audio-player-container">
-              <AudioPlayer :audio-url="record.audioPath" />
-            </div>
-            <span v-else>{{ t('message.noAudio') }}</span>
-          </template>
-
-          <!-- 操作列 -->
-          <template v-else-if="column.dataIndex === 'operation'">
-            <a-space>
-              <TableActionButtons
-                :record="record"
-                :permissions="{ delete: 'system:role:memory:chat:delete' }"
-                :show-delete="record.state !== '0'"
-                :delete-title="t('message.confirmDeleteMessage')"
-                @delete="() => handleDeletePair(record)"
-              />
-            </a-space>
-          </template>
-        </template>
-      </a-table>
-
-      <!-- 摘要记忆表格 -->
-      <a-table
-        v-else-if="memoryType === 'summary'"
-        row-key="createTime"
-        :columns="columns"
-        :data-source="data"
-        :loading="loading"
-        :pagination="pagination"
-        :scroll="{ x: 800 }"
-        size="middle"
-        @change="onTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-
-          <!-- 设备名列（后端不返回，直接用当前选中设备名） -->
-          <template v-if="column.dataIndex === 'deviceName'">
-            {{ selectedDeviceName }}
-          </template>
-          <!-- 摘要内容列 -->
-          <template v-if="column.dataIndex === 'summary'">
-            <a-tooltip :title="record.summary" :mouse-enter-delay="0.5" placement="topLeft">
-              <span v-if="record.summary" class="ellipsis-text">{{ record.summary }}</span>
-              <span v-else>-</span>
-            </a-tooltip>
-          </template>
-
-          <!-- 操作列 -->
-          <template v-else-if="column.dataIndex === 'operation'">
-            <TableActionButtons
-              :record="record"
-              :permissions="{ delete: 'system:role:memory:summary:delete' }"
-              show-delete
-              :delete-title="t('common.confirmDelete')"
-              @delete="() => handleDeleteMemory(record)"
-            />
-          </template>
-        </template>
-      </a-table>
+            <template #bodyCell="{ column, record }">
+              <!-- 设备名列：设备被删掉时后端补不到名字，退回显示设备 ID -->
+              <template v-if="column.dataIndex === 'deviceName'">
+                {{ record.deviceName || record.deviceId }}
+              </template>
+              <!-- 角色列 -->
+              <template v-else-if="column.dataIndex === 'roleName'">
+                {{ record.roleName || '-' }}
+              </template>
+              <!-- 摘要内容列 -->
+              <template v-else-if="column.dataIndex === 'summary'">
+                <a-tooltip :title="record.summary" :mouse-enter-delay="0.5" placement="topLeft">
+                  <span v-if="record.summary" class="ellipsis-text">{{ record.summary }}</span>
+                  <span v-else>-</span>
+                </a-tooltip>
+              </template>
 
               <!-- 操作列 -->
               <template v-else-if="column.dataIndex === 'operation'">
@@ -890,16 +628,6 @@ onMounted(async () => {
         </a-tab-pane>
       </a-tabs>
     </a-card>
-
-    <!-- 请求详情弹窗 -->
-    <a-modal
-      v-model:open="detailVisible"
-      :title="'请求详情'"
-      width="920px"
-      :footer="null"
-    >
-      <pre class="request-json">{{ detailJson }}</pre>
-    </a-modal>
 
     <!-- 回到顶部 -->
     <a-back-top />
@@ -927,16 +655,5 @@ onMounted(async () => {
   line-height: 1.5;
   max-height: 200px;
   overflow-y: auto;
-}
-
-// 完整请求 JSON 展示
-.request-json {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-all;
-  font-size: 12px;
-  line-height: 1.6;
-  max-height: 60vh;
-  overflow: auto;
 }
 </style>

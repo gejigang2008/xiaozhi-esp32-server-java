@@ -4,7 +4,8 @@ import type { PageQueryParams } from './api'
 export type { PromptTemplate } from './template'
 
 export type RoleModelType = 'llm' | 'agent'
-export type VoiceProvider = 'edge' | 'aliyun' | 'aliyun-nls' | 'volcengine' | 'xfyun' | 'minimax' | 'tencent' | 'sherpa-onnx'
+export type MemoryType = 'long' | 'summary' | 'window'
+export type VoiceProvider = 'edge' | 'aliyun' | 'aliyun-nls' | 'volcengine' | 'xfyun' | 'minimax' | 'tencent' | 'sherpa-onnx' | 'deepseek'
 
 // 语音性别
 export type VoiceGender = '' | 'male' | 'female'

@@ -27,6 +27,7 @@ const VOICE_PROVIDERS: Record<VoiceProvider, { json?: string; label: string; col
   minimax: { json: '/static/assets/minimaxVoicesList.json', label: 'Minimax', color: 'red' },
   tencent: { json: '/static/assets/tencentVoicesList.json', label: '腾讯云', color: 'green' },
   'sherpa-onnx': { label: 'Sherpa-ONNX', color: 'purple' },
+  deepseek: { label: 'DeepSeek', color: 'blue' },
 }
 
 /** 智能体提供商：只参与模型下拉的显示名 */
@@ -244,7 +245,7 @@ export function useRoleManager() {
       }
 
       // DeepSeek 官方 TTS：stella（女声，默认）、tide（男声）
-      const deepseekConfig = ttsConfigs.value.find(c => c.provider === 'deepseek')
+      const deepseekConfig = ttsConfigs.find(c => c.provider === 'deepseek')
       if (deepseekConfig) {
         const deepseekVoices = [
           { label: '海星 stella（女声）', value: 'stella' },
@@ -262,8 +263,8 @@ export function useRoleManager() {
       }
 
       // 其他 TTS 提供方：用配置名作为默认音色，保证角色里能选中
-      const handledProviders = new Set<string>(['edge', 'sherpa-onnx', 'deepseek', ...Object.keys(providerVoicesMap)])
-      ttsConfigs.value.forEach((cfg) => {
+      const handledProviders = new Set<string>(['edge', 'sherpa-onnx', 'deepseek'])
+      ttsConfigs.forEach((cfg) => {
         if (handledProviders.has(cfg.provider)) return
         const voiceValue = (cfg.configName || '').trim() || 'default'
         voices.push({

@@ -59,7 +59,7 @@ export function deleteRole(roleId: number) {
  * 更新角色设备行为配置（唤醒词 / 空闲提示与休眠）
  */
 export function updateRoleDeviceBehavior(roleId: number, data: Partial<RoleFormData>) {
-  return http.put(`${api.role.update}/${roleId}/device-behavior`, data)
+  return http.put(`${api.role.root}/${roleId}/device-behavior`, data)
 }
 
 /**
