@@ -44,7 +44,6 @@ public class RoleBO {
     private Integer vadSilenceMs;
     private Integer inactiveTimeoutSeconds = DEFAULT_INACTIVE_TIMEOUT_SECONDS;
     private String isDefault;
-    private String memoryType;
 
     // --- 设备行为：唤醒词 / 空闲提示与休眠 ---
     private String wakeWord;

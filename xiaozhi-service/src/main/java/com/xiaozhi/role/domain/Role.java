@@ -38,7 +38,6 @@ public class Role {
     private int inactiveTimeoutSeconds;
 
     // --- 设备行为：唤醒词 / 空闲提示与休眠 ---
-    private String memoryType;
     private String wakeWord;
     private String wakeWordType;
     private Integer wakeWordVersion;

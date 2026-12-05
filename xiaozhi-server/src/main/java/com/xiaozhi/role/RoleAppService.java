@@ -52,6 +52,9 @@ public class RoleAppService {
     private RoleMapper roleMapper;
 
     @Resource
+    private org.springframework.cache.CacheManager cacheManager;
+
+    @Resource
     private DeviceService deviceService;
 
     @Resource
@@ -132,6 +135,17 @@ public class RoleAppService {
      * 独立于角色主表单，避免改动 Role 聚合根；保存后自增 wakeWordVersion 并失效角色缓存，
      * 设备下次 OTA 轮询或重启时据此判断是否需要更新本地 NVS。
      */
+    /**
+     * 读取角色级设备行为配置（唤醒词 / 空闲提示与休眠）。
+     */
+    public RoleResp getDeviceBehavior(Integer roleId) {
+        RoleDO roleDO = roleMapper.selectById(roleId);
+        if (roleDO == null) {
+            throw new com.xiaozhi.common.exception.ResourceNotFoundException("角色不存在");
+        }
+        return roleConvert.toResp(roleDO);
+    }
+
     @Transactional
     public RoleResp updateDeviceBehavior(Integer roleId, RoleDeviceBehaviorReq req) {
         if (req == null) {
@@ -196,8 +210,11 @@ public class RoleAppService {
 
         roleMapper.updateById(patch);
 
-        return roleRepository.findById(roleId)
-                .map(roleConvert::toResp)
-                .orElse(null);
+        var cache = cacheManager.getCache(com.xiaozhi.common.config.CacheNames.ROLE);
+        if (cache != null) {
+            cache.evict(com.xiaozhi.role.support.RoleCacheKeys.of(roleId));
+        }
+        RoleDO updated = roleMapper.selectById(roleId);
+        return updated == null ? null : roleConvert.toResp(updated);
     }
 }

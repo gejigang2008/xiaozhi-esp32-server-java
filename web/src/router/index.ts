@@ -130,6 +130,17 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'config/role-behavior',
+        name: 'config-role-behavior',
+        component: () => import('../views/config/RoleBehaviorView.vue'),
+        meta: {
+          title: '角色设备行为',
+          parent: 'router.parent.configManagement',
+          requiresAuth: true,
+          permission: 'system:config:role-behavior',
+        },
+      },
+      {
         path: 'config/agent',
         name: 'config-agent',
         component: () => import('../views/config/AgentView.vue'),

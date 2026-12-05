@@ -13,6 +13,12 @@ public interface RoleConvert {
 
     RoleResp toResp(RoleProjection projection);
 
+    @Mapping(target = "modelName", ignore = true)
+    @Mapping(target = "modelProvider", ignore = true)
+    @Mapping(target = "ttsProvider", ignore = true)
+    @Mapping(target = "totalDevice", ignore = true)
+    RoleResp toResp(RoleDO roleDO);
+
     /**
      * 读路径的 DO → BO：该列为 NULL 的历史行补默认值。
      * <p>默认值本身由领域模型持有，这里只引用，不再写第二份字面量——写路径经聚合根补的是同一份，

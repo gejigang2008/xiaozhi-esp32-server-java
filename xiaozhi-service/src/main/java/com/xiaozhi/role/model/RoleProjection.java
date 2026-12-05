@@ -31,7 +31,6 @@ public class RoleProjection {
     private String modelProvider;
     private String ttsProvider;
     private String isDefault;
-    private String memoryType;
 
     // 设备行为：唤醒词 / 空闲提示与休眠
     private String wakeWord;

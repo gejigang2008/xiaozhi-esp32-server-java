@@ -94,6 +94,15 @@ public class RoleController extends BaseController {
      * 更新角色级设备行为配置（唤醒词 / 空闲提示与休眠）。
      * 独立接口，避免改动角色主表单；保存后自增版本号，设备下次 OTA 轮询即可感知。
      */
+    @GetMapping("/{roleId}/device-behavior")
+    @ResponseBody
+    @SaCheckPermission("system:role:api:update")
+    @CheckOwner(resource = "role", id = "#roleId")
+    @Operation(summary = "读取角色设备行为")
+    public ApiResponse<?> getDeviceBehavior(@PathVariable Integer roleId) {
+        return ApiResponse.success(roleAppService.getDeviceBehavior(roleId));
+    }
+
     @PutMapping("/{roleId}/device-behavior")
     @ResponseBody
     @SaCheckPermission("system:role:api:update")
