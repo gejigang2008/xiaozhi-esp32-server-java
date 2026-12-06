@@ -137,6 +137,8 @@ public class Persona {
         private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.PREPARING);
         /** 完成回调落库的那一轮，播放途中被打断时据此截断 */
         private volatile DialogueTurn completedTurn;
+        /** 本轮发给 LLM 的 messages 快照（JSON） */
+        private volatile String requestJson;
 
         private Turn(long turnId, UserMessage userMessage, Instant startedAt, SpeechTurn speech) {
             this.turnId = turnId;
@@ -182,6 +184,7 @@ public class Persona {
             ConversationContext ctx = new ConversationContext(location);
             List<Message> messages = conversation.messages(ctx);
             Prompt prompt = new Prompt(messages, chatOptions);
+            turn.requestJson = buildRequestJson(messages);
 
             // 连接层的读超时管不到「响应头已到、正文半途停吐」，只能在流上对两次输出之间计时；
             // 超时照常走下面的失败收尾与兜底话术，否则上游卡住时设备永远停在「思考中」
@@ -232,7 +235,8 @@ public class Persona {
                 // 与落库的是同一份用量，对话据此判断上下文是否超限
                 assistant.getMetadata().put(ChatMemory.USAGE_KEY, usage);
             }
-            DialogueTurn dialogueTurn = buildTurn(turn, assistant, usage, snapshot, false);
+            String modelName = chatResponse.getMetadata() != null ? chatResponse.getMetadata().getModel() : null;
+            DialogueTurn dialogueTurn = buildTurn(turn, assistant, usage, snapshot, false, modelName);
             commitTurn(turn, dialogueTurn, snapshot.chains());
             turn.completedTurn = dialogueTurn;
         }
@@ -267,13 +271,30 @@ public class Persona {
                 return;
             }
             DialogueContext.ToolCallSnapshot snapshot = getSession().getDialogueContext().snapshotToolCalls(turn.turnId);
-            DialogueTurn dialogueTurn = buildTurn(turn, null, null, snapshot, false);
+            DialogueTurn dialogueTurn = buildTurn(turn, null, null, snapshot, false, null);
             commitTurn(turn, dialogueTurn, snapshot != null ? snapshot.chains() : List.of());
         }
     }
 
+    /** 把本轮 messages 序列化为 JSON 快照（只保留 role/content），失败返回 null */
+    private static String buildRequestJson(List<Message> messages) {
+        try {
+            List<java.util.Map<String, String>> snapshot = new ArrayList<>(messages.size());
+            for (Message message : messages) {
+                java.util.Map<String, String> item = new java.util.LinkedHashMap<>();
+                item.put("role", message.getMessageType() != null ? message.getMessageType().getValue() : "unknown");
+                item.put("content", message.getText());
+                snapshot.add(item);
+            }
+            return com.xiaozhi.utils.JsonUtil.toJson(snapshot);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private DialogueTurn buildTurn(Turn turn, AssistantMessage assistant, Usage usage,
-                                   DialogueContext.ToolCallSnapshot snapshot, boolean interrupted) {
+                                   DialogueContext.ToolCallSnapshot snapshot, boolean interrupted,
+                                   String modelName) {
         // 本轮模型真实调用的工具链，顺序即持久化顺序
         List<ToolChainPair> allChains = new ArrayList<>();
         if (snapshot != null) {
@@ -294,6 +315,8 @@ public class Persona {
                 .toolCallDetails(snapshot != null ? snapshot.details() : List.of())
                 .toolChains(allChains)
                 .interrupted(interrupted)
+                .requestJson(turn.requestJson)
+                .modelName(modelName)
                 .build();
     }
 
@@ -399,7 +422,7 @@ public class Persona {
     private void finishInterruptedTurn(Turn turn, String spokenText) {
         DialogueContext.ToolCallSnapshot snapshot = getSession().getDialogueContext().snapshotToolCalls(turn.turnId);
         AssistantMessage assistant = StringUtils.hasText(spokenText) ? new AssistantMessage(spokenText) : null;
-        DialogueTurn dialogueTurn = buildTurn(turn, assistant, null, snapshot, true);
+        DialogueTurn dialogueTurn = buildTurn(turn, assistant, null, snapshot, true, null);
         commitTurn(turn, dialogueTurn, snapshot != null ? snapshot.chains() : List.of());
     }
 

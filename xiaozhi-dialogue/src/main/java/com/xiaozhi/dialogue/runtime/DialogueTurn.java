@@ -55,6 +55,12 @@ public class DialogueTurn {
     /** 本轮是否被用户打断 */
     boolean interrupted;
 
+    /** 本轮发给 LLM 的 messages 快照（JSON，便于记录页排查） */
+    String requestJson;
+
+    /** 本轮使用的模型名（来自响应元数据） */
+    String modelName;
+
 
     @Builder
     public DialogueTurn(
@@ -67,7 +73,9 @@ public class DialogueTurn {
             Instant assistantMessageCreatedAt,
             List<DialogueContext.ToolCallInfo> toolCallDetails,
             List<ToolChainPair> toolChains,
-            boolean interrupted) {
+            boolean interrupted,
+            String requestJson,
+            String modelName) {
         Assert.notNull(userMessage, "用户消息对象不应该为NULL！");
         Assert.notNull(conversation, "会话对象不应该为NULL！");
         Assert.notNull(userMessageCreatedAt, "用户消息创建时间对象不应该为NULL！");
@@ -87,6 +95,8 @@ public class DialogueTurn {
         this.toolCallDetails = toolCallDetails != null ? toolCallDetails : List.of();
         this.toolChains = toolChains != null ? toolChains : List.of();
         this.interrupted = interrupted;
+        this.requestJson = requestJson;
+        this.modelName = modelName;
     }
 
     /**

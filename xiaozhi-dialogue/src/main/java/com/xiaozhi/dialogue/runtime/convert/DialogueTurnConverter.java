@@ -101,6 +101,8 @@ public class DialogueTurnConverter {
                 if (turn.getTimeToFirstToken() != null) {
                     messageBO.setLatencyMs((int) turn.getTimeToFirstToken().toMillis());
                 }
+                messageBO.setRequestJson(turn.getRequestJson());
+                messageBO.setModelName(turn.getModelName());
                 var usage = turn.getUsage();
                 if (usage != null) {
                     messageBO.setPromptTokens(usage.getPromptTokens());
