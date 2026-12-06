@@ -1011,5 +1011,9 @@ export default {
     role: '角色',
     messagesTab: '聊天记录',
     summariesTab: '对话摘要',
+    promptTokens: '输入Token',
+    completionTokens: '输出Token',
+    cost: '金额(元)',
+    latency: '首字耗时',
   },
 }

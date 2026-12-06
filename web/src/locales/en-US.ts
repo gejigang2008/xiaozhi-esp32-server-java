@@ -1013,5 +1013,9 @@ export default {
     role: 'Role',
     messagesTab: 'Messages',
     summariesTab: 'Summaries',
+    promptTokens: 'Prompt Tokens',
+    completionTokens: 'Completion Tokens',
+    cost: 'Cost (CNY)',
+    latency: 'First Token',
   },
 }
